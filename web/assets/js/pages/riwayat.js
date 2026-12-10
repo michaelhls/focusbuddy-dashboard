@@ -32,14 +32,14 @@ FB.onReady(async () => {
     [FB.dur(totalMin), "Total fokus", ""],
     [`${pickups}×`, "HP diangkat", ""],
     [`${longest} mnt`, '<span class="desktop-only">Sesi terlama</span><span class="mobile-only">Terlama</span>', "low"],
-    [best ? `~${Math.round(best.temp.avg)} °C` : "–", "Kondisi terbaik (LLM)", "info"],
+    [best ? `~${Math.round(best.temp.avg)} °C` : "–", "Suhu saat skor tertinggi", "info"],
   ].map(([v, k, c], i) => `<div class="mini${i === 3 ? " desktop-only" : ""}" style="padding:14px"><div class="v ${c}" style="font-size:1.45rem">${v}</div><div class="k" style="font-size:.95rem">${k}</div></div>`).join("");
 
   function render(filter) {
     const list = all.filter((s) => filter === "all" || s.method === filter);
     if (!list.length) {
       $("#list").innerHTML = `<div class="card empty mt">${FB.buddyHTML({ face: "idle", size: "sm" })}<b>Belum ada sesi ${FB.esc(FB.METHOD[filter] || "")}</b>` +
-        `<p>Mulai sesi baru, nanti ringkasannya muncul di sini.</p><a class="btn btn-primary" href="mulai-sesi.html">Mulai Sesi</a></div>`;
+        `<p>Ringkasan tiap sesi muncul di sini setelah sesinya kamu akhiri.</p><a class="btn btn-primary" href="mulai-sesi.html">Mulai sesi</a></div>`;
       return;
     }
     const groups = new Map();
