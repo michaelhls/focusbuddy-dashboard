@@ -1,108 +1,116 @@
-/* Sesi berjalan.
+/* Sesi berjalan, dengan data langsung dari alat lewat backend.
  *
- * Belum ada backend/MQTT, jadi semua kejadian & sensor DISIMULASIKAN di browser:
- * - kejadian HP (terlihat, diangkat, kembali) dibuat dari angka acak ber-seed waktu mulai sesi,
- *   jadi hasilnya sama walaupun halaman di-refresh;
- * - sensor = gelombang halus di sekitar FB.data.sensorsStart.
- * Nanti tinggal ganti fungsi phoneEvents() dan sensorAt() dengan data dari focusbuddy/prediction & focusbuddy/sensor.
+ * - Saat dibuka: GET /api/live (kamera, sensor, prediksi sekarang) dan, kalau ada sesi,
+ *   GET /api/sessions/{id}/progress (kejadian, HP diangkat, prediksi terakhir, sensor 5 menit terakhir).
+ * - Setelah itu: WebSocket /api/live/ws untuk data baru (lihat FB.api.live di api.js).
+ * - Waktu sesi = elapsedS dari server + jam browser, jadi tidak terpengaruh jam laptop yang beda.
  *
  * Tiga tampilan:
  *   pomodoro  sesi dari Mulai Sesi dengan metode Pomodoro (ada siklus + rekomendasi ruang)
  *   bebas     sesi dari Mulai Sesi dengan Fokus Bebas (rekomendasi ruang, tanpa siklus)
- *   contoh    belum ada sesi: contoh sesi yang dimulai dari alat (kejadian di kolom kiri)
+ *   pantau    belum ada sesi: data alat tetap tampil, tapi tidak disimpan sampai sesi dimulai
  */
-(function () {
+FB.onReady(() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
   const { data } = FB;
 
   let act = FB.active();
-  const demo = !act;
-  if (demo) act = { method: "contoh", startedAt: Date.now() - 263000, pausedAt: null, pausedTotal: 0, durationMin: 54 };
-  const mode = act.method;
-  const [focusMin, breakMin] = (act.preset || "25/5").split("/").map(Number);
+  const mode = act ? act.method : "pantau";
+  const [focusMin, breakMin] = ((act && act.preset) || "25/5").split("/").map(Number);
+  const WINDOW_S = 300; // data sensor yang disimpan di halaman: 5 menit
 
-  // ---------------------------------------------------------------- Simulasi
-  function rng(seed) {
-    return () => {
-      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  // Jadwal kejadian HP selama 4 jam ke depan: [detik, jenis]
-  const schedule = (() => {
-    const r = rng(act.startedAt % 2147483647);
-    const out = [];
-    let t = 25 + r() * 35;
-    while (t < 4 * 3600) {
-      out.push([t, "seen"]);
-      if (r() < 0.75) {
-        const lift = t + 5 + r() * 15;
-        out.push([lift, "lift"]);
-        t = lift + 10 + r() * 30;
-        out.push([t, "back"]);
-      } else {
-        t += 8 + r() * 12;
-        out.push([t, "gone"]);
-      }
-      t += 35 + r() * 110;
-    }
-    return out;
-  })();
-  const EVENT_TEXT = { seen: "HP mulai terlihat", lift: "HP diangkat dari tempatnya", back: "HP kembali ke tempatnya", gone: "HP tidak terlihat lagi" };
-
-  const phase = act.startedAt % 1000;
-  function sensorAt(i) {
-    const s = data.sensorsStart;
-    return {
-      light: s.light + 80 * Math.sin(i / 2.3 + phase) + 30 * Math.sin(i / 0.9),
-      temperature: s.temperature + 0.45 * Math.sin(i / 3.1 + phase) - 0.15 * Math.cos(i / 1.3),
-      humidity: s.humidity + 3 * Math.sin(i / 4 + phase) + 1.2 * Math.sin(i / 1.7),
-      motion: Math.max(0, Math.round(2 + 2.2 * Math.sin(i * 1.7 + phase) + 1.4 * Math.cos(i * 0.6))),
-    };
-  }
+  // ---------------------------------------------------------------- Data dari backend
+  const st = {
+    base: act ? act.elapsedS : 0,
+    at: performance.now(),
+    events: [],      // [detik sesi, teks, tingkat]
+    pickups: [],     // detik sesi saat HP diangkat
+    level: null,     // prediksi model terakhir (null = belum ada)
+    readings: [],    // {tS, light, temperature, humidity, motion}
+    sensor: null,
+    vision: null,
+    phoneVisible: null,
+    online: data.device.online,
+  };
 
   function elapsed() {
-    const now = act.pausedAt || Date.now();
-    return Math.max(0, (now - act.startedAt - act.pausedTotal) / 1000);
+    if (act && act.status === "paused") return st.base;
+    return st.base + (performance.now() - st.at) / 1000;
+  }
+  function syncClock(elapsedS) {
+    st.base = elapsedS;
+    st.at = performance.now();
+  }
+  function keepWindow() {
+    const from = elapsed() - WINDOW_S;
+    st.readings = st.readings.filter((r) => r.tS >= from);
   }
 
-  function snapshot(e) {
-    const past = schedule.filter(([t]) => t <= e);
-    const lifts = past.filter(([, k]) => k === "lift");
-    const recent = past.filter(([t, k]) => t > e - 300 && (k === "lift" || k === "seen"));
-    const score = recent.reduce((s, [, k]) => s + (k === "lift" ? 1 : 0.5), 0);
-    const level = score < 1 ? "LOW" : score < 3 ? "MODERATE" : "HIGH";
-    const last = past[past.length - 1];
-    const phoneVisible = !!last && (last[1] === "seen" || last[1] === "lift");
-    const lastLift = lifts[lifts.length - 1];
-    return { past, lifts: lifts.length, level, phoneVisible, streak: e - (lastLift ? lastLift[0] : 0), recentLifts: recent.filter(([, k]) => k === "lift").length };
+  function applyLive(live) {
+    st.sensor = live.sensor;
+    st.vision = live.vision;
+    st.phoneVisible = live.phoneVisible;
+    st.online = live.online;
+    // Tanpa sesi, tingkat = prediksi terbaru dari alat. Dengan sesi, hanya prediksi selama sesi (dari progress).
+    if (!act && live.prediction) st.level = live.prediction.label;
+    if (!act && live.sensor && !st.readings.length) st.readings.push(Object.assign({ tS: elapsed() }, live.sensor));
   }
 
-  function pomodoro(e) {
-    const len = (focusMin + breakMin) * 60;
-    const idx = Math.floor(e / len);
-    const within = e % len;
-    const inFocus = within < focusMin * 60;
-    return {
-      idx, done: idx >= act.cycles, inFocus,
-      left: inFocus ? focusMin * 60 - within : len - within,
-    };
+  function applyProgress(p) {
+    syncClock(p.elapsedS);
+    act.status = p.status;
+    st.level = p.level;
+    st.events = p.events.map((e) => [e.tS, e.text, e.level]);
+    st.pickups = p.events.filter((e) => e.kind === "pickup").map((e) => e.tS);
+    st.readings = p.readings.slice();
+  }
+
+  function onMessage({ type, data: d }) {
+    if (type === "snapshot") applyLive(d);
+    else if (type === "sensor") {
+      st.sensor = d.sensor;
+      st.online = true;
+      if (!act || act.status === "running") {
+        st.readings.push(Object.assign({ tS: elapsed() }, d.sensor));
+        keepWindow();
+      }
+    } else if (type === "vision") {
+      st.vision = { label: d.label, scores: d.scores };
+      st.phoneVisible = d.phoneVisible;
+    } else if (type === "prediction") {
+      if (!act || act.status === "running") st.level = d.label;
+    } else if (type === "event") {
+      if (!act || d.sessionId !== act.id) return;
+      st.events.push([d.tS, d.text, d.level]);
+      if (d.kind === "pickup") st.pickups.push(d.tS);
+    } else if (type === "session") {
+      // Sesi diubah dari tab atau perangkat lain
+      if (!act) { if (d.status === "running") location.reload(); return; }
+      if (d.id !== act.id) return;
+      if (d.status === "completed") { location.href = `riwayat-detail.html?id=${encodeURIComponent(act.id)}`; return; }
+      if (d.status === "deleted") { location.href = "mulai-sesi.html"; return; }
+      Object.assign(act, d);
+      syncClock(d.elapsedS);
+    }
+    render();
   }
 
   // ---------------------------------------------------------------- Tampilan statis per mode
   const subtitle = {
     pomodoro: "", // diisi tiap detik (putaran berubah)
     bebas: "Fokus bebas",
-    contoh: "Contoh tampilan · yang sedang terjadi di meja belajar",
+    pantau: "Belum ada sesi · data langsung dari alat, belum disimpan",
   };
   $("#subtitle").textContent = subtitle[mode];
-  if (mode === "contoh") $("#events-left").hidden = false;
-  else { $("#events-bottom").hidden = false; $("#rec-card").hidden = false; }
+  $("#events-bottom").hidden = false;
+  $("#rec-card").hidden = false;
   if (mode === "pomodoro") { $("#cycle-d").hidden = false; $("#cycle-m").hidden = false; }
+  if (mode === "pantau") {
+    $("#pause").hidden = true;
+    $("#end").className = "btn btn-primary btn-sm";
+    $("#end").textContent = "Mulai Sesi";
+  }
   $("#legend-d").innerHTML = FB.legend("sm");
   $("#legend-m").innerHTML = FB.legend("sm");
   $("#recheck").innerHTML = FB.icon("refresh") + $("#recheck").textContent;
@@ -116,33 +124,62 @@
     return true;
   };
 
-  function sensorSeries(e) {
-    const i = Math.floor(e / 20);
-    return Array.from({ length: 12 }, (_, k) => sensorAt(i - 11 + k));
+  function pomodoro(e) {
+    const len = (focusMin + breakMin) * 60;
+    const idx = Math.floor(e / len);
+    const within = e % len;
+    const inFocus = within < focusMin * 60;
+    return {
+      idx, done: idx >= act.cycles, inFocus,
+      left: inFocus ? focusMin * 60 - within : len - within,
+    };
+  }
+
+  /** Sampai 12 titik x 20 detik (4 menit terakhir), mulai dari titik pertama yang ada datanya.
+   *  Titik kosong di tengah memakai nilai sebelumnya. */
+  function sensorSeries(e, key) {
+    const bins = Array.from({ length: 12 }, () => []);
+    const start = e - 12 * 20;
+    st.readings.forEach((r) => {
+      const i = Math.floor((r.tS - start) / 20);
+      if (i >= 0 && i < 12 && r[key] != null) bins[i].push(r[key]);
+    });
+    let vals = bins.map((b) => (b.length ? (key === "motion" ? b.filter((v) => v === 1).length : b.reduce((a, v) => a + v, 0) / b.length) : null));
+    const first = vals.findIndex((v) => v != null);
+    if (first < 0) return null;
+    let prev = vals[first];
+    vals = vals.slice(first).map((v) => (v == null ? prev : (prev = v)));
+    return { vals: vals.length > 1 ? vals : [vals[0], vals[0]], from: Math.max(0, start + first * 20) }; // garis butuh minimal 2 titik
   }
 
   const SENSOR_DEF = [
-    ["light", "Cahaya", (v) => FB.num(v, 0), [2600, 2500, 2400, 2300], "line", 0],
-    ["temperature", "Suhu", (v) => `${FB.num(v)} °C`, [29, 28, 27], "line", 1],
-    ["humidity", "Kelembapan", (v) => `${FB.num(v, 0)}%`, [80, 75, 70, 65], "line", 0],
-    ["motion", "Gerakan", (v) => FB.num(v, 0), [6, 3, 0], "bar", 0],
+    ["light", "Cahaya", (v) => FB.num(v, 0), "line", 0],
+    ["temperature", "Suhu", (v) => `${FB.num(v)} °C`, "line", 1],
+    ["humidity", "Kelembapan", (v) => `${FB.num(v, 0)}%`, "line", 0],
+    ["motion", "Gerakan", (v) => FB.num(v, 0), "bar", 0],
   ];
 
   function recommendations(cur) {
     const t = data.target;
     const out = [];
-    if (cur.temperature > t.tempMax)
+    if (cur.temperature != null && cur.temperature > t.tempMax)
       out.push(["thermo", `Suhu ${FB.num(cur.temperature)} °C · Target analisis ~${t.tempIdeal} °C`, "Turunkan suhu AC atau nyalakan kipas agar ruang lebih sejuk."]);
-    if (cur.humidity > t.humMax || cur.humidity < t.humMin)
+    if (cur.humidity != null && (cur.humidity > t.humMax || cur.humidity < t.humMin))
       out.push(["drop", `Kelembapan ${FB.num(cur.humidity, 0)}% · Target ${t.humMin}–${t.humMax}%`, cur.humidity > t.humMax ? "Buka ventilasi atau jendela supaya kamar tidak pengap." : "Udara terlalu kering. Taruh segelas air atau matikan AC sebentar."]);
-    if (cur.light > t.lightMax)
+    if (cur.light != null && cur.light > t.lightMax)
       out.push(["sun", `Cahaya ${FB.num(cur.light, 0)} · Target analisis redup`, "Redupkan lampu utama agar sesuai pola fokus terbaikmu."]);
     return out;
   }
 
-  function renderRecs(e) {
-    const cur = sensorAt(Math.floor(e / 20));
-    const recs = recommendations(cur);
+  function renderRecs() {
+    if (!st.sensor) {
+      $("#rec-badge").textContent = "Belum ada data";
+      $("#rec-badge").className = "badge-sm gray";
+      $("#rec-lead").textContent = "Sensor ruang belum mengirim data.";
+      $("#recs").innerHTML = `<div class="rec">${FB.icon("thermo")}<div><b>Menunggu sensor ruang</b><span>Pastikan ESP32 DevKit menyala dan satu Wi-Fi dengan laptop.</span></div></div>`;
+      return;
+    }
+    const recs = recommendations(st.sensor);
     $("#rec-badge").textContent = recs.length ? `${recs.length} perlu atur` : "Sudah sesuai";
     $("#rec-badge").className = "badge-sm " + (recs.length ? "mod" : "low");
     $("#rec-lead").textContent = recs.length ? "Kondisi saat ini belum sesuai:" : "Kondisi saat ini sudah sesuai.";
@@ -151,11 +188,18 @@
       : `<div class="rec ok">${FB.icon("check")}<div><b>Ruang belajar nyaman</b><span>Pertahankan suhu, cahaya, dan kelembapan seperti sekarang.</span></div></div>`;
   }
 
+  const LEVEL_TEXT = {
+    LOW: "HP jarang muncul di meja dalam 5 menit terakhir. Pertahankan! Gambar dari kamera diproses di alat dan tidak disimpan.",
+    MODERATE: "HP sudah beberapa kali muncul di meja dalam 5 menit terakhir. Gambar dari kamera diproses di alat dan tidak disimpan.",
+    HIGH: "HP sering diangkat dalam 5 menit terakhir. Coba taruh HP di dok atau di luar jangkauan. Gambar tidak disimpan.",
+  };
+
   function render() {
     const e = elapsed();
-    const snap = snapshot(e);
-    const lv = FB.LEVEL[snap.level];
-    const paused = !!act.pausedAt;
+    const level = st.level;
+    const lv = FB.lv(level);
+    const paused = !!act && act.status === "paused";
+    const lastLift = st.pickups.length ? st.pickups[st.pickups.length - 1] : 0;
 
     // Hero
     let title = paused ? "Sesi sedang dijeda" : "Sesi sedang berjalan";
@@ -171,7 +215,7 @@
         sub = `Putaran ${p.idx + 1}/${act.cycles} · ${p.inFocus ? `Fokus ${focusMin}` : `Istirahat ${breakMin}`} mnt · sisa ${FB.clock(p.left)}`;
         screen = FB.clock(p.left);
         if (!p.inFocus && !paused) title = "Waktunya istirahat";
-        $("#subtitle").textContent = `Teknik Pomodoro · Putaran ${p.idx + 1} dari ${act.cycles} di meja belajar`;
+        $("#subtitle").textContent = `Teknik Pomodoro · Putaran ${p.idx + 1} dari ${act.cycles} di ${act.location.toLowerCase()}`;
       }
       const n = act.cycles;
       const cyc =
@@ -184,155 +228,145 @@
       sub = `Sudah berjalan ${FB.clock(e)} · tanpa batas waktu`;
       screen = FB.clock(e);
     } else {
-      const left = act.durationMin * 60 - e;
-      sub = `Sudah berjalan ${FB.clock(e)} · sisa waktu ${FB.clock(left)} · Kamar belajar`;
-      screen = FB.clock(left);
+      title = "Belum ada sesi berjalan";
+      sub = st.online
+        ? "Alat sudah mengirim data. Tekan Mulai Sesi supaya hasilnya tersimpan di Riwayat."
+        : "Alat belum mengirim data. Nyalakan ESP32, lalu tekan Mulai Sesi.";
+      screen = "--:--";
+      if (!level) face = "idle";
     }
     if (paused) face = "idle";
     $("#hero-title").textContent = title;
     $("#hero-sub").textContent = sub;
-    setHTML("#hero-buddy", FB.buddyHTML({ face, text: screen, badge: snap.level === "LOW" && !paused ? "ok" : "warn", size: "sm", float: !paused }));
+    const badge = paused || !level ? "" : level === "LOW" ? "ok" : "warn";
+    setHTML("#hero-buddy", FB.buddyHTML({ face, text: screen, badge, size: "sm", float: !paused }));
     $("#pause").innerHTML = paused ? "Lanjutkan" : '<span class="desktop-only">Istirahat</span><span class="mobile-only">Pause</span>';
 
     // Angka ringkas
     const minis = (cls) => [
-      [FB.clock(e), "Berjalan", "info"],
-      [FB.clock(snap.streak), cls === "m" ? "Fokus saat ini" : "Fokus", "low"],
-      [`${snap.lifts}×`, cls === "m" ? "HP terangkat" : "HP angkat", "mod"],
+      [act ? FB.clock(e) : "–", "Berjalan", "info"],
+      [act ? FB.clock(Math.max(0, e - lastLift)) : "–", cls === "m" ? "Fokus saat ini" : "Fokus", "low"],
+      [act ? `${st.pickups.length}×` : "–", cls === "m" ? "HP terangkat" : "HP angkat", "mod"],
     ].map(([v, k, c]) => `<div class="mini"${cls === "m" ? ' style="background:var(--inner);min-width:0"' : ""}><div class="v ${c}">${v}</div><div class="k">${k}</div></div>`).join("");
     setHTML("#minis-d", minis("d"));
     setHTML("#minis-m", minis("m"));
 
-    // Tingkat distraksi
+    // Tingkat distraksi (dari prediksi model)
     const pill = $("#level-pill");
     pill.className = `pill desktop-only ${lv.cls}`;
-    pill.innerHTML = `<i></i>Distraksi ${lv.name}`;
+    pill.innerHTML = `<i></i>${level ? `Distraksi ${lv.name}` : "Menunggu data"}`;
     $("#level-bar").className = `level-bar ${lv.cls}`;
     $("#level-bar").textContent = lv.name;
-    $("#level-text").textContent = {
-      LOW: "HP jarang muncul di meja dalam 5 menit terakhir. Pertahankan! Gambar dari kamera diproses di alat dan tidak disimpan.",
-      MODERATE: "HP sudah beberapa kali muncul di meja dalam 5 menit terakhir. Gambar dari kamera diproses di alat dan tidak disimpan.",
-      HIGH: "HP sering diangkat dalam 5 menit terakhir. Coba taruh HP di dok atau di luar jangkauan. Gambar tidak disimpan.",
-    }[snap.level];
+    $("#level-text").textContent = level
+      ? LEVEL_TEXT[level]
+      : st.online
+        ? "Model belum mengirim prediksi. Pastikan services/inference_service.py berjalan."
+        : "Alat belum mengirim data. Pastikan ESP32 menyala dan satu Wi-Fi dengan laptop.";
 
     // Kamera
-    const r = rng(Math.floor(e / 3) + 7);
-    const book = Math.round(90 + r() * 6), phone = Math.round(80 + r() * 12);
-    $("#cam-book").textContent = `buku ${book}%`;
-    $("#cam-phone").textContent = `HP ${phone}%`;
-    $("#cam-phone-box").classList.toggle("off", !snap.phoneVisible);
-    $("#cam-text-m").textContent = snap.phoneVisible
-      ? `HP terlihat di meja (yakin ${phone}%) dan buku (yakin ${book}%). Gambar diproses di alat dan tidak disimpan.`
-      : `Hanya buku yang terlihat (yakin ${book}%). Gambar diproses di alat dan tidak disimpan.`;
+    const sc = (st.vision && st.vision.scores) || {};
+    const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)}%`);
+    $("#cam-book").textContent = `buku ${pct(sc.book_only)}`;
+    $("#cam-phone").textContent = `HP ${pct(sc.phone_visible)}`;
+    $("#cam-phone-box").classList.toggle("off", !st.phoneVisible);
+    $("#cam-text-m").textContent = !st.vision
+      ? "Kamera belum mengirim data. Gambar diproses di alat dan tidak disimpan."
+      : st.phoneVisible
+        ? `HP terlihat di meja (yakin ${pct(sc.phone_visible)}). Gambar diproses di alat dan tidak disimpan.`
+        : `HP tidak terlihat${sc.book_only != null ? `, buku terlihat (yakin ${pct(sc.book_only)})` : ""}. Gambar diproses di alat dan tidak disimpan.`;
 
-    // Sensor (berubah tiap 20 detik)
-    const series = sensorSeries(e);
+    // Sensor
     const m = Math.floor(e / 60);
-    const x = [`${Math.max(0, m - 4)} mnt`, `${m} mnt`];
-    setHTML("#sensors", SENSOR_DEF.map(([key, name, fmt, ticks, type, d]) => {
-      const vals = series.map((s) => s[key]);
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-      return `<section class="card sensor"><div class="k">${name}</div><div class="v">${fmt(vals[vals.length - 1])}</div>` +
-        `<div class="s">Rata-rata 5 menit: ${fmt(avg)}</div>${FB.spark(vals, { type, ticks, x, digits: d })}</section>`;
+    setHTML("#sensors", SENSOR_DEF.map(([key, name, fmt, type, d]) => {
+      const res = sensorSeries(e, key);
+      if (!res) {
+        return `<section class="card sensor"><div class="k">${name}</div><div class="v">–</div><div class="s">Belum ada data dari alat</div></section>`;
+      }
+      const series = res.vals;
+      const x = [`${Math.floor(res.from / 60)} mnt`, `${m} mnt`];
+      const now = key === "motion" || !st.sensor || st.sensor[key] == null ? series[series.length - 1] : st.sensor[key];
+      const avg = series.reduce((a, b) => a + b, 0) / series.length;
+      return `<section class="card sensor"><div class="k">${name}</div><div class="v">${fmt(now)}</div>` +
+        `<div class="s">Rata-rata 4 menit: ${fmt(avg)}</div>${FB.spark(series, { type, x, digits: d })}</section>`;
     }).join(""));
 
     // Gangguan per menit, 5 menit terakhir
     const first = Math.max(0, m - 4);
     const buckets = [];
     for (let k = first; k <= m; k++) {
-      const n = snap.past.filter(([t, kind]) => t >= k * 60 && t < (k + 1) * 60 && (kind === "seen" || kind === "lift")).length;
+      const n = st.pickups.filter((t) => t >= k * 60 && t < (k + 1) * 60).length;
       buckets.push({ h: 18 + Math.min(n, 4) * 18, level: n === 0 ? "LOW" : n === 1 ? "MODERATE" : "HIGH", label: FB.clock(k * 60) });
     }
     setHTML("#gangguan", FB.barChart(buckets));
 
     // Kejadian
-    const evs = snap.past.slice().reverse().slice(0, 8).map(([t, k]) => [FB.clock(t), EVENT_TEXT[k], "INFO"]);
-    evs.push(["00:00", mode === "contoh" ? "Sesi dimulai dari tombol di alat" : `Sesi ${FB.METHOD[mode]} dimulai`, "INFO"]);
+    const evs = act
+      ? st.events.slice().reverse().slice(0, 8).map(([t, text, lvl]) => [FB.clock(t), text, lvl])
+      : [["–", "Kejadian dicatat setelah kamu menekan Mulai Sesi.", "INFO"]];
     const before = cache[".events-box"];
-    setHTML(".events-box", FB.events(evs.slice(0, 8), before !== undefined));
+    setHTML(".events-box", FB.events(evs, before !== undefined));
 
-    if (cache.recAt !== Math.floor(e / 20)) { cache.recAt = Math.floor(e / 20); if (mode !== "contoh") renderRecs(e); }
+    const recAt = Math.floor(e / 20);
+    if (cache.recAt !== recAt || cache.recSensor !== !!st.sensor) {
+      cache.recAt = recAt;
+      cache.recSensor = !!st.sensor;
+      renderRecs();
+    }
   }
 
   // ---------------------------------------------------------------- Aksi
   $("#pause").addEventListener("click", () => {
-    if (act.pausedAt) { act.pausedTotal += Date.now() - act.pausedAt; act.pausedAt = null; FB.toast("Sesi dilanjutkan. Semangat!"); }
-    else { act.pausedAt = Date.now(); FB.toast("Sesi dijeda. Waktu berhenti dihitung."); }
-    if (!demo) FB.store.set("active", act);
-    render();
+    const btn = $("#pause");
+    const action = act.status === "paused" ? "resume" : "pause";
+    btn.disabled = true;
+    FB.api.post(`/sessions/${act.id}/${action}`)
+      .then((res) => {
+        Object.assign(act, res);
+        syncClock(res.elapsedS);
+        FB.toast(action === "resume" ? "Sesi dilanjutkan. Semangat!" : "Sesi dijeda. Waktu berhenti dihitung.");
+        render();
+      })
+      .catch((err) => FB.toast(err.message))
+      .finally(() => { btn.disabled = false; });
   });
 
   $("#recheck").addEventListener("click", () => {
-    renderRecs(elapsed());
-    FB.toast("Kondisi ruang sudah dicek ulang.");
+    FB.api.get("/live")
+      .then((live) => {
+        applyLive(live);
+        renderRecs();
+        FB.toast("Kondisi ruang sudah dicek ulang.");
+      })
+      .catch((err) => FB.toast(err.message));
   });
 
   $("#end").addEventListener("click", () => {
-    if (demo) {
-      FB.toast("Ini contoh tampilan. Mulai sesimu sendiri dulu, ya.");
-      setTimeout(() => { location.href = "mulai-sesi.html"; }, 900);
-      return;
-    }
+    if (!act) { location.href = "mulai-sesi.html"; return; }
     if (!confirm("Akhiri sesi sekarang? Ringkasannya akan disimpan di Riwayat.")) return;
-    const summary = summarize(elapsed());
-    FB.store.set("history", [summary].concat(FB.store.get("history", [])));
-    FB.store.del("active");
-    location.href = `riwayat-detail.html?id=${encodeURIComponent(summary.id)}`;
+    $("#end").disabled = true;
+    FB.api.post(`/sessions/${act.id}/end`)
+      .then((s) => { location.href = `riwayat-detail.html?id=${encodeURIComponent(s.id)}`; })
+      .catch((err) => { $("#end").disabled = false; FB.toast(err.message); });
   });
 
-  // Ringkasan sesi untuk Riwayat (bentuk sama dengan FB.data.sessions)
-  function summarize(e) {
-    const snap = snapshot(e);
-    const minutes = Math.max(1, Math.round(e / 60));
-    const perMin = snap.lifts / minutes;
-    const level = perMin < 0.25 ? "LOW" : perMin < 0.6 ? "MODERATE" : "HIGH";
-    const score = Math.max(35, Math.min(98, Math.round(100 - perMin * 45 - (snap.past.length - snap.lifts) * 0.3)));
-    const samples = Array.from({ length: Math.max(1, Math.min(200, Math.floor(e / 20) + 1)) }, (_, i) => sensorAt(i));
-    const avg = (k) => samples.reduce((s, x) => s + x[k], 0) / samples.length;
-    const temps = samples.map((s) => s.temperature);
-    const wall = (t) => {
-      const d = new Date(act.startedAt + act.pausedTotal + t * 1000);
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    };
-
-    const nBuckets = Math.min(11, Math.max(3, minutes));
-    const size = e / nBuckets;
-    const pattern = [], heights = [];
-    for (let b = 0; b < nBuckets; b++) {
-      const n = snap.past.filter(([t, k]) => t >= b * size && t < (b + 1) * size && (k === "lift" || k === "seen")).length;
-      const rate = n / Math.max(size / 60, 1);
-      pattern.push(rate < 0.4 ? "LOW" : rate < 1 ? "MODERATE" : "HIGH");
-      heights.push(Math.min(90, 24 + rate * 40));
-    }
-
-    let best = 0, prev = 0;
-    snap.past.filter(([, k]) => k === "lift").forEach(([t]) => { best = Math.max(best, t - prev); prev = t; });
-    best = Math.max(best, e - prev);
-
-    const firstLift = snap.past.find(([, k]) => k === "lift");
-    const events = [[wall(0), `Sesi ${FB.METHOD[mode]} dimulai · buku terdeteksi di meja`, "LOW"]];
-    if (firstLift) events.push([wall(firstLift[0]), "HP pertama kali diangkat dari tempatnya", "MODERATE"]);
-    if (snap.lifts >= 3) events.push([wall(e * 0.6), `Total HP diangkat ${snap.lifts}× selama sesi`, "HIGH"]);
-    events.push([wall(e), `Sesi diakhiri pengguna · streak terbaik ${FB.clock(best)}`, "INFO"]);
-
-    const cur = sensorAt(Math.floor(e / 20));
-    const recs = recommendations(cur);
-    const end = new Date(act.startedAt + act.pausedTotal + e * 1000);
-    return {
-      id: "u" + Date.now(),
-      date: new Date(act.startedAt).toISOString(),
-      start: wall(0), end: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`,
-      method: mode, preset: act.preset, cycles: mode === "pomodoro" ? Math.min(act.cycles, pomodoro(e).idx + 1) : undefined,
-      minutes, pickups: snap.lifts, level, score, location: "Kamar", streak: FB.clock(best),
-      temp: { avg: avg("temperature"), min: Math.min(...temps), max: Math.max(...temps) },
-      humidity: Math.round(avg("humidity")), light: Math.round(avg("light")), motion: samples.reduce((s, x) => s + x.motion, 0),
-      report: recs.length
-        ? `Selama sesi, ${recs.map((r) => { const t = r[1].split(" · ")[0]; return t.charAt(0).toLowerCase() + t.slice(1); }).join(", ")} belum sesuai target. ${recs[0][2]}`
-        : "Kondisi ruang sudah sesuai pola fokus terbaikmu. Pertahankan.",
-      pattern, patternHeights: heights, events,
-    };
-  }
-
+  // ---------------------------------------------------------------- Mulai
   render();
   setInterval(render, 1000);
-})();
+
+  const loads = [FB.api.get("/live")];
+  if (act) loads.push(FB.api.get(`/sessions/${act.id}/progress`));
+  Promise.all(loads)
+    .then(([live, progress]) => {
+      if (progress) applyProgress(progress);
+      applyLive(live);
+      render();
+    })
+    .catch((err) => FB.toast(err.message));
+
+  let warned = false;
+  const stream = FB.api.live(onMessage, (connected) => {
+    if (!connected && !warned) FB.toast("Sambungan data langsung terputus. Mencoba menyambung lagi…");
+    warned = !connected;
+  });
+  window.addEventListener("pagehide", () => stream.close());
+});
