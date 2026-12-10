@@ -11,13 +11,13 @@ FB.onReady(() => {
   // Status kamera & sensor dari backend (ESP32-CAM dan ESP32 DevKit)
   const dev = Object.fromEntries(FB.data.device.devices.map((d) => [d.key, d]));
   const chip = (d, ok, off) => (d && d.state === "ok" ? `<span class="chip low">${ok}</span>` : `<span class="chip">${off}</span>`);
-  const chips = chip(dev.camera, "Kamera siap", "Kamera belum terhubung") + chip(dev.sensor, "Sensor aktif", "Sensor belum terhubung");
+  const chips = chip(dev.camera, "Kamera terhubung", "Kamera belum terhubung") + chip(dev.sensor, "Sensor terhubung", "Sensor belum terhubung");
 
   $("#hero").innerHTML =
     FB.buddyHTML({ face: "happy", text: `${FB.data.summary.week.sessions} SESI`, badge: "ok" }) +
     `<div class="hero-body"><h2>Siap mulai belajar?</h2>` +
-    `<p class="desktop-only">Kamera lokal memantau meja tanpa menyimpan foto, sementara sensor mencatat suhu, cahaya, dan kelembapan.</p>` +
-    `<p class="mobile-only">Letakkan buku di meja dan jauhkan HP dari jangkauan.</p>` +
+    `<p class="desktop-only">Taruh buku di meja dan HP di dok. Kamera memantau meja tanpa menyimpan gambar, sensor mencatat suhu, cahaya, dan kelembapan.</p>` +
+    `<p class="mobile-only">Taruh buku di meja dan HP di dok.</p>` +
     `<div class="chips mobile-only">${chips}</div></div>` +
     `<div class="hero-side desktop-only">${chips}</div>`;
 
@@ -63,12 +63,12 @@ FB.onReady(() => {
 
   const start = $("#start");
   if (active) {
-    start.innerHTML = `${FB.icon("video")}Lanjutkan sesi yang sedang berjalan`;
+    start.innerHTML = `${FB.icon("video")}Buka sesi yang sedang berjalan`;
     start.addEventListener("click", () => { location.href = "sesi.html"; });
     FB.toast("Masih ada sesi berjalan. Akhiri dulu sebelum mulai sesi baru.");
     return;
   }
-  start.innerHTML = `${FB.icon("playFill")}Mulai Sesi`;
+  start.innerHTML = `${FB.icon("playFill")}Mulai sesi`;
   start.addEventListener("click", () => {
     // Fokus Bebas: backend mengabaikan preset & cycles.
     const choice = { method: state.method, preset: state.preset, cycles: state.cycles, buzzer: buzzer.checked };

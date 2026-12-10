@@ -99,7 +99,7 @@ FB.onReady(() => {
   // ---------------------------------------------------------------- Tampilan statis per mode
   const subtitle = {
     pomodoro: "", // diisi tiap detik (putaran berubah)
-    bebas: "Fokus bebas",
+    bebas: "Fokus Bebas",
     pantau: "Belum ada sesi · data langsung dari alat, belum disimpan",
   };
   $("#subtitle").textContent = subtitle[mode];
@@ -109,11 +109,13 @@ FB.onReady(() => {
   if (mode === "pantau") {
     $("#pause").hidden = true;
     $("#end").className = "btn btn-primary btn-sm";
-    $("#end").textContent = "Mulai Sesi";
+    $("#end").textContent = "Mulai sesi";
   }
   $("#legend-d").innerHTML = FB.legend("sm");
   $("#legend-m").innerHTML = FB.legend("sm");
   $("#recheck").innerHTML = FB.icon("refresh") + $("#recheck").textContent;
+  const tg = data.target;
+  $("#rec-target").textContent = `Target: suhu paling tinggi ${FB.num(tg.tempMax, 0)} °C, kelembapan ${FB.num(tg.humMin, 0)} sampai ${FB.num(tg.humMax, 0)}%, cahaya di bawah ${FB.num(tg.lightMax, 0)}.`;
 
   // ---------------------------------------------------------------- Render
   const cache = {};
@@ -163,11 +165,11 @@ FB.onReady(() => {
     const t = data.target;
     const out = [];
     if (cur.temperature != null && cur.temperature > t.tempMax)
-      out.push(["thermo", `Suhu ${FB.num(cur.temperature)} °C · Target analisis ~${t.tempIdeal} °C`, "Turunkan suhu AC atau nyalakan kipas agar ruang lebih sejuk."]);
+      out.push(["thermo", `Suhu ${FB.num(cur.temperature)} °C · target ~${t.tempIdeal} °C`, "Turunkan suhu AC atau nyalakan kipas agar ruang lebih sejuk."]);
     if (cur.humidity != null && (cur.humidity > t.humMax || cur.humidity < t.humMin))
-      out.push(["drop", `Kelembapan ${FB.num(cur.humidity, 0)}% · Target ${t.humMin}–${t.humMax}%`, cur.humidity > t.humMax ? "Buka ventilasi atau jendela supaya kamar tidak pengap." : "Udara terlalu kering. Taruh segelas air atau matikan AC sebentar."]);
+      out.push(["drop", `Kelembapan ${FB.num(cur.humidity, 0)}% · target ${t.humMin}–${t.humMax}%`, cur.humidity > t.humMax ? "Buka ventilasi atau jendela supaya kamar tidak pengap." : "Udara terlalu kering. Taruh segelas air atau matikan AC sebentar."]);
     if (cur.light != null && cur.light > t.lightMax)
-      out.push(["sun", `Cahaya ${FB.num(cur.light, 0)} · Target analisis redup`, "Redupkan lampu utama agar sesuai pola fokus terbaikmu."]);
+      out.push(["sun", `Cahaya ${FB.num(cur.light, 0)} · target di bawah ${t.lightMax}`, "Redupkan lampu utama atau tutup tirai."]);
     return out;
   }
 
@@ -180,7 +182,7 @@ FB.onReady(() => {
       return;
     }
     const recs = recommendations(st.sensor);
-    $("#rec-badge").textContent = recs.length ? `${recs.length} perlu atur` : "Sudah sesuai";
+    $("#rec-badge").textContent = recs.length ? `${recs.length} perlu diatur` : "Sudah sesuai";
     $("#rec-badge").className = "badge-sm " + (recs.length ? "mod" : "low");
     $("#rec-lead").textContent = recs.length ? "Kondisi saat ini belum sesuai:" : "Kondisi saat ini sudah sesuai.";
     $("#recs").innerHTML = recs.length
@@ -189,9 +191,10 @@ FB.onReady(() => {
   }
 
   const LEVEL_TEXT = {
-    LOW: "HP jarang muncul di meja dalam 5 menit terakhir. Pertahankan! Gambar dari kamera diproses di alat dan tidak disimpan.",
-    MODERATE: "HP sudah beberapa kali muncul di meja dalam 5 menit terakhir. Gambar dari kamera diproses di alat dan tidak disimpan.",
-    HIGH: "HP sering diangkat dalam 5 menit terakhir. Coba taruh HP di dok atau di luar jangkauan. Gambar tidak disimpan.",
+    // Sama dengan CLASS_HINT di focusbuddy/config.py: kejadian yang tercatat, bukan penilaian orangnya.
+    LOW: "HP jarang muncul di meja. Tebakan model diperbarui tiap 10 detik.",
+    MODERATE: "HP sesekali diambil atau terlihat. Tebakan model diperbarui tiap 10 detik.",
+    HIGH: "HP sering dipegang atau dipakai. Coba taruh HP di dok atau di luar jangkauan.",
   };
 
   function render() {
@@ -207,8 +210,8 @@ FB.onReady(() => {
     if (mode === "pomodoro") {
       const p = pomodoro(e);
       if (p.done) {
-        title = "Semua putaran selesai!";
-        sub = `${act.cycles} putaran tuntas · tekan Akhiri Sesi untuk menyimpan ringkasan`;
+        title = "Semua putaran selesai";
+        sub = `${act.cycles} putaran selesai. Tekan Akhiri sesi untuk menyimpan ringkasannya.`;
         screen = "00:00"; face = "done";
         $("#subtitle").textContent = `Teknik Pomodoro · ${act.cycles} dari ${act.cycles} putaran selesai`;
       } else {
@@ -219,19 +222,19 @@ FB.onReady(() => {
       }
       const n = act.cycles;
       const cyc =
-        `<div class="h"><span>${"Siklus Pomodoro"}</span><span>${Math.min(p.idx + 1, n)}/${n}</span></div>` +
+        `<div class="h"><span>Putaran Pomodoro</span><span>${Math.min(p.idx + 1, n)}/${n}</span></div>` +
         `<div class="bars" style="--n:${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < p.idx ? "done" : i === p.idx ? "now" : ""}"></i>`).join("")}</div>` +
         `<div class="lbl" style="--n:${n}">${Array.from({ length: n }, (_, i) => `<span class="${i === p.idx ? "now" : ""}">P${i + 1}${i < p.idx ? " ✓" : ""}</span>`).join("")}</div>`;
       setHTML("#cycle-d", cyc);
-      setHTML("#cycle-m", cyc.replace("Siklus Pomodoro", "Progres Siklus Pomodoro").replace(/>(\d+)\/(\d+)</, ">$1 dari $2 putaran<"));
+      setHTML("#cycle-m", cyc.replace(/>(\d+)\/(\d+)</, ">$1 dari $2<"));
     } else if (mode === "bebas") {
       sub = `Sudah berjalan ${FB.clock(e)} · tanpa batas waktu`;
       screen = FB.clock(e);
     } else {
       title = "Belum ada sesi berjalan";
       sub = st.online
-        ? "Alat sudah mengirim data. Tekan Mulai Sesi supaya hasilnya tersimpan di Riwayat."
-        : "Alat belum mengirim data. Nyalakan ESP32, lalu tekan Mulai Sesi.";
+        ? "Alat sudah mengirim data. Tekan Mulai sesi supaya hasilnya tersimpan di Riwayat."
+        : "Alat belum mengirim data. Nyalakan alat, lalu tekan Mulai sesi.";
       screen = "--:--";
       if (!level) face = "idle";
     }
@@ -240,13 +243,13 @@ FB.onReady(() => {
     $("#hero-sub").textContent = sub;
     const badge = paused || !level ? "" : level === "LOW" ? "ok" : "warn";
     setHTML("#hero-buddy", FB.buddyHTML({ face, text: screen, badge, size: "sm", float: !paused }));
-    $("#pause").innerHTML = paused ? "Lanjutkan" : '<span class="desktop-only">Istirahat</span><span class="mobile-only">Pause</span>';
+    $("#pause").textContent = paused ? "Lanjutkan" : "Jeda";
 
     // Angka ringkas
     const minis = (cls) => [
       [act ? FB.clock(e) : "–", "Berjalan", "info"],
-      [act ? FB.clock(Math.max(0, e - lastLift)) : "–", cls === "m" ? "Fokus saat ini" : "Fokus", "low"],
-      [act ? `${st.pickups.length}×` : "–", cls === "m" ? "HP terangkat" : "HP angkat", "mod"],
+      [act ? FB.clock(Math.max(0, e - lastLift)) : "–", "Fokus saat ini", "low"],
+      [act ? `${st.pickups.length}×` : "–", "HP diangkat", "mod"],
     ].map(([v, k, c]) => `<div class="mini"${cls === "m" ? ' style="background:var(--inner);min-width:0"' : ""}><div class="v ${c}">${v}</div><div class="k">${k}</div></div>`).join("");
     setHTML("#minis-d", minis("d"));
     setHTML("#minis-m", minis("m"));
@@ -254,13 +257,13 @@ FB.onReady(() => {
     // Tingkat distraksi (dari prediksi model)
     const pill = $("#level-pill");
     pill.className = `pill desktop-only ${lv.cls}`;
-    pill.innerHTML = `<i></i>${level ? `Distraksi ${lv.name}` : "Menunggu data"}`;
+    pill.innerHTML = `<i></i>${level ? `Distraksi ${lv.name.toLowerCase()}` : "Menunggu data"}`;
     $("#level-bar").className = `level-bar ${lv.cls}`;
     $("#level-bar").textContent = lv.name;
     $("#level-text").textContent = level
       ? LEVEL_TEXT[level]
       : st.online
-        ? "Model belum mengirim prediksi. Pastikan services/inference_service.py berjalan."
+        ? "Belum ada tebakan dari model. Jalankan services/inference_service.py di laptop."
         : "Alat belum mengirim data. Pastikan ESP32 menyala dan satu Wi-Fi dengan laptop.";
 
     // Kamera
@@ -302,7 +305,7 @@ FB.onReady(() => {
     // Kejadian
     const evs = act
       ? st.events.slice().reverse().slice(0, 8).map(([t, text, lvl]) => [FB.clock(t), text, lvl])
-      : [["–", "Kejadian dicatat setelah kamu menekan Mulai Sesi.", "INFO"]];
+      : [["–", "Kejadian dicatat setelah kamu menekan Mulai sesi.", "INFO"]];
     const before = cache[".events-box"];
     setHTML(".events-box", FB.events(evs, before !== undefined));
 
@@ -323,7 +326,7 @@ FB.onReady(() => {
       .then((res) => {
         Object.assign(act, res);
         syncClock(res.elapsedS);
-        FB.toast(action === "resume" ? "Sesi dilanjutkan. Semangat!" : "Sesi dijeda. Waktu berhenti dihitung.");
+        FB.toast(action === "resume" ? "Sesi dilanjutkan." : "Sesi dijeda. Waktunya berhenti dihitung sampai kamu lanjutkan.");
         render();
       })
       .catch((err) => FB.toast(err.message))

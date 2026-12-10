@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mulai Sesi · FocusBuddy</title>
+  <title>Mulai sesi · FocusBuddy</title>
   <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css">
   <script src="assets/js/buddy.js"></script>
@@ -15,8 +15,8 @@
     <main class="main">
       <header class="page-head">
         <div>
-          <h1>Mulai Sesi</h1>
-          <p>Pilih metode belajar dan pengaturan sebelum kamera memantau meja</p>
+          <h1>Mulai sesi</h1>
+          <p>Pilih cara belajar, lalu mulai</p>
         </div>
         <div class="head-actions"><span data-theme-slot></span></div>
       </header>
@@ -25,11 +25,11 @@
 
       <section class="card mt-lg" style="padding:24px">
         <h2 class="card-title lg" style="font-size:1.6rem">Metode belajar</h2>
-        <p class="card-sub" style="font-size:1rem">Gunakan ritme Pomodoro atau belajar bebas tanpa jeda.</p>
+        <p class="card-sub" style="font-size:1rem">Pomodoro dengan jeda istirahat, atau Fokus Bebas tanpa batas waktu.</p>
         <div class="grid g-2 mt-lg" style="gap:32px;padding:0 clamp(0px, 2vw, 32px)">
           <div class="method" id="m-pomodoro" role="radio" tabindex="0" aria-checked="false" data-method="pomodoro">
             <div class="card-head" style="margin:0">
-              <div><div class="m-title">Metode Pomodoro</div><div class="m-sub">Fokus terstruktur dengan jeda istirahat</div></div>
+              <div><div class="m-title">Pomodoro</div><div class="m-sub">Fokus dan istirahat bergantian</div></div>
               <span class="pick">Pilih</span>
             </div>
             <div class="method-hint mobile-only">Durasi fokus / istirahat</div>
@@ -39,15 +39,15 @@
               <button type="button" class="preset" data-p="15/3"><b>15 / 3</b><small>Singkat</small></button>
             </div>
             <div class="cycles-row">
-              <span>Target siklus</span>
-              <div class="seg solid" id="cycles" aria-label="Target siklus">
+              <span>Jumlah putaran</span>
+              <div class="seg solid" id="cycles" aria-label="Jumlah putaran">
                 <button type="button" data-c="2">2×</button><button type="button" data-c="4">4×</button><button type="button" data-c="6">6×</button>
               </div>
             </div>
           </div>
           <div class="method" id="m-bebas" role="radio" tabindex="0" aria-checked="false" data-method="bebas">
             <div class="card-head" style="margin:0">
-              <div><div class="m-title">Fokus Bebas</div><div class="m-sub">Hitung waktu belajar tanpa batas siklus</div></div>
+              <div><div class="m-title">Fokus Bebas</div><div class="m-sub">Belajar tanpa batas waktu, berhenti kapan saja</div></div>
               <span class="pick">Pilih</span>
             </div>
           </div>
@@ -56,21 +56,21 @@
 
       <section class="card mt">
         <h2 class="card-title lg">Pengaturan &amp; kondisi meja</h2>
-        <p class="card-sub" style="margin-bottom:10px">Pastikan deteksi dan sensor sesuai kebutuhan sesi.</p>
+        <p class="card-sub" style="margin-bottom:10px">Cek dulu sebelum mulai.</p>
         <div class="rows">
           <label class="row" style="cursor:pointer">
-            <div><b>Peringatan HP di meja</b><small>Buzzer singkat &amp; pesan OLED saat HP terlihat</small></div>
+            <div><b>Peringatan buzzer</b><small>Bunyi singkat saat distraksi tinggi, paling sering sekali per menit</small></div>
             <input type="checkbox" class="check" id="buzzer">
           </label>
           <div class="row" style="padding:16px 14px">
-            <div><b>Lingkungan belajar</b><small id="env-text"></small></div>
+            <div><b>Kondisi ruang</b><small id="env-text"></small></div>
             <span class="badge-sm low" id="env-badge"></span>
           </div>
         </div>
       </section>
 
       <div style="padding:0 clamp(0px, 3vw, 48px)" class="mt-lg">
-        <button type="button" class="btn btn-primary btn-block" id="start">Mulai Sesi</button>
+        <button type="button" class="btn btn-primary btn-block" id="start">Mulai sesi</button>
       </div>
     </main>
   </div>

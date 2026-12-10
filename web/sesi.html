@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sesi · FocusBuddy</title>
+  <title>Sesi berjalan · FocusBuddy</title>
   <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css">
   <script src="assets/js/buddy.js"></script>
@@ -15,7 +15,7 @@
     <main class="main">
       <header class="page-head">
         <div>
-          <h1><span class="desktop-only">Sesi Aktif</span><span class="mobile-only">Sesi</span></h1>
+          <h1><span class="desktop-only">Sesi berjalan</span><span class="mobile-only">Sesi</span></h1>
           <p id="subtitle"></p>
         </div>
         <div class="head-actions">
@@ -30,8 +30,8 @@
           <h2 id="hero-title">Sesi sedang berjalan</h2>
           <p id="hero-sub"></p>
           <div style="display:flex;gap:10px;margin-top:4px;flex-wrap:wrap">
-            <button type="button" class="btn btn-outline btn-sm" id="pause">Istirahat</button>
-            <button type="button" class="btn btn-danger btn-sm" id="end">Akhiri Sesi</button>
+            <button type="button" class="btn btn-outline btn-sm" id="pause">Jeda</button>
+            <button type="button" class="btn btn-danger btn-sm" id="end">Akhiri sesi</button>
           </div>
         </div>
         <div class="hero-side">
@@ -58,9 +58,9 @@
               <div class="title-ic"><span class="ic-box" data-icon="sparkles"></span><h3 class="card-title lg" style="font-size:1.3rem">Rekomendasi ruang</h3></div>
               <span class="badge-sm mod" id="rec-badge"></span>
             </div>
-            <p class="card-sub" style="font-size:.84rem">Dari analisis LLM, fokusmu paling stabil saat kamar agak redup dan suhu sekitar 24 °C. <span id="rec-lead"></span></p>
+            <p class="card-sub" style="font-size:.84rem"><span id="rec-target"></span> <span id="rec-lead"></span></p>
             <div class="recs" id="recs"></div>
-            <button type="button" class="btn btn-soft btn-block" id="recheck">Cek Ulang Kondisi Ruang</button>
+            <button type="button" class="btn btn-soft btn-block" id="recheck">Cek ulang kondisi ruang</button>
           </section>
 
           <section class="card" style="order:6" id="events-left" hidden>
@@ -82,13 +82,13 @@
           <section class="card" style="order:5">
             <div class="card-head" style="flex-wrap:wrap">
               <div>
-                <h3 class="card-title">Pantauan gangguan</h3>
-                <p class="card-sub">Frekuensi HP muncul di meja dalam 5 menit terakhir selama sesi berlangsung.</p>
+                <h3 class="card-title">HP diangkat</h3>
+                <p class="card-sub">Berapa kali HP diangkat tiap menit, 5 menit terakhir.</p>
               </div>
               <div class="desktop-only" id="legend-d"></div>
             </div>
             <div class="mobile-only"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px" id="minis-m"></div></div>
-            <div class="mobile-only" style="font-weight:600;font-size:.85rem;margin-bottom:6px">Gangguan per menit (5 mnt terakhir)</div>
+            <div class="mobile-only" style="font-weight:600;font-size:.85rem;margin-bottom:6px">Per menit, 5 menit terakhir</div>
             <div class="mobile-only" id="legend-m"></div>
             <div id="gangguan"></div>
           </section>
