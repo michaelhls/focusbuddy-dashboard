@@ -11,18 +11,18 @@ FB.onReady(() => {
   $("#name").textContent = user.name;
   $("#email").textContent = user.email;
 
-  $("#user-stats").innerHTML = [[all.sessions, "Total sesi"], [FB.dur(all.focusMin), "Total fokus"], [all.avgScore == null ? "–" : `${all.avgScore}%`, "Rata-rata skor"]]
+  $("#user-stats").innerHTML = [[all.sessions, "Total sesi"], [FB.dur(all.focusMin), "Total fokus"], [all.avgScore == null ? "–" : `${all.avgScore}%`, "Skor rata-rata"]]
     .map(([v, k]) => `<div class="mini"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 
   $("#device").innerHTML =
-    `<div class="row"><div><b>${FB.esc(dev.name)}</b><small>${dev.online ? "Terhubung" : "Terputus"} · Firmware ${FB.esc(dev.firmware || "–")}</small></div>` +
-    `<span class="badge-sm ${dev.online ? "low" : "high"}" style="font-size:.8rem;padding:4px 12px">${dev.online ? "Online" : "Offline"}</span></div>` +
-    `<div class="row"><div><b>Privasi kamera lokal</b><small>Gambar diproses di alat dan tidak disimpan</small></div>` +
+    `<div class="row"><div><b>${FB.esc(dev.name)}</b><small>Firmware ${FB.esc(dev.firmware || "–")}</small></div>` +
+    `<span class="badge-sm ${dev.online ? "low" : "high"}" style="font-size:.8rem;padding:4px 12px">${dev.online ? "Terhubung" : "Terputus"}</span></div>` +
+    `<div class="row"><div><b>Privasi kamera</b><small>Gambar diproses di alat dan tidak disimpan</small></div>` +
     `<span style="color:var(--low-text)" title="Aman">${FB.icon("shield")}</span></div>`;
 
   const methodText = prefs.method === "pomodoro"
     ? `Pomodoro · ${prefs.preset} mnt · ${prefs.cycles}× putaran`
-    : "Fokus Bebas · tanpa batas siklus";
+    : "Fokus Bebas · tanpa batas waktu";
   $("#method-text").textContent = methodText;
 
   [["#pref-buzzer", "buzzer", "Peringatan buzzer"], ["#pref-daily", "daily", "Ringkasan harian"]].forEach(([sel, key, label]) => {
@@ -39,7 +39,7 @@ FB.onReady(() => {
   });
 
   document.querySelectorAll(".logout").forEach((b) => {
-    b.innerHTML = FB.icon("logout") + "Keluar dari Akun";
+    b.innerHTML = FB.icon("logout") + "Keluar";
     b.addEventListener("click", FB.logout);
   });
 });
