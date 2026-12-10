@@ -1,0 +1,189 @@
+"""Satu jalur untuk semua data alat, dari MQTT maupun HTTP:
+validasi kontrak -> perbarui status langsung -> simpan ke sesi yang sedang berjalan -> siarkan ke WebSocket.
+
+Data hanya disimpan kalau ada sesi berstatus running (lihat services.sessions.attachable).
+Gagal simpan ke database tidak menghentikan status langsung: galatnya dicatat di log.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from ..core.clock import utcnow
+from ..db.models import Prediction, SensorReading, SessionEvent, StudySession
+from ..services import sessions
+from .contract import ContractError, Message, PredictionMessage, SensorMessage, VisionMessage, parse_message
+from .hub import LiveHub
+from .live import LiveState
+
+log = logging.getLogger("focusbuddy.iot")
+
+AddFn = Callable[[AsyncSession, StudySession, datetime], Awaitable[list[SessionEvent]]]
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    accepted: bool
+    stored: bool = False
+    session_id: str | None = None
+
+
+class Ingestor:
+    def __init__(
+        self,
+        *,
+        live: LiveState,
+        hub: LiveHub,
+        sessionmaker: async_sessionmaker[AsyncSession],
+        clock: Callable[[], datetime] = utcnow,
+    ) -> None:
+        self.live = live
+        self.hub = hub
+        self.sessionmaker = sessionmaker
+        self.clock = clock
+
+    def reject(self, topic: str, reason: str, now: datetime | None = None) -> None:
+        now = now or self.clock()
+        self.live.record_invalid(topic, reason, now.timestamp())
+        log.warning("Pesan %s ditolak: %s", topic, reason)
+
+    async def handle_raw(self, topic: str, payload: bytes | str, received_at: datetime | None = None) -> IngestResult:
+        now = received_at or self.clock()
+        try:
+            msg = parse_message(topic, payload)
+        except ContractError as exc:
+            self.reject(topic, str(exc), now)
+            return IngestResult(accepted=False)
+        return await self.handle(msg, now)
+
+    async def handle(self, msg: Message, now: datetime | None = None) -> IngestResult:
+        now = now or self.clock()
+        ts = now.timestamp()
+        if isinstance(msg, VisionMessage):
+            self.live.apply_vision(msg, ts)
+            self.hub.publish("vision", {"label": msg.label, "phoneVisible": self.live.phone_visible(ts)}, at=now)
+            return IngestResult(accepted=True)
+
+        if isinstance(msg, SensorMessage):
+            change = self.live.apply_sensor(msg, ts)
+
+            async def add(db: AsyncSession, s: StudySession, at: datetime) -> list[SessionEvent]:
+                return self._add_sensor(db, s, at, msg, change)
+
+            result = await self._store(now, add)
+            self.hub.publish(
+                "sensor",
+                {
+                    "sensor": self.live.sensor,
+                    "dock": self.live.dock,
+                    "timerState": msg.timer_state,
+                    "elapsedS": msg.elapsed_s,
+                    "durationS": msg.duration_s,
+                    "deviceSessionId": self.live.device_session_id,
+                },
+                at=now,
+            )
+            return result
+
+        self.live.apply_prediction(msg, ts)
+
+        async def add_pred(db: AsyncSession, s: StudySession, at: datetime) -> list[SessionEvent]:
+            return await self._add_prediction(db, s, at, msg)
+
+        result = await self._store(now, add_pred)
+        self.hub.publish(
+            "prediction",
+            {
+                "label": msg.label,
+                "proba": dict(msg.proba),
+                "windowStartS": msg.window_start_s,
+                "deviceSessionId": msg.session_id,
+            },
+            at=now,
+        )
+        return result
+
+    async def _store(self, now: datetime, add: AddFn) -> IngestResult:
+        try:
+            async with self.sessionmaker() as db:
+                s = await sessions.attachable(db)
+                if s is None:
+                    return IngestResult(accepted=True)
+                events = await add(db, s, now)
+                await db.commit()
+                session_id, user_id = s.id, s.user_id
+        except SQLAlchemyError:
+            log.exception("Gagal menyimpan data alat ke database")
+            return IngestResult(accepted=True)
+        for ev in events:
+            self.hub.publish(
+                "event",
+                {"sessionId": session_id, "kind": ev.kind, "tS": ev.t_s, "text": ev.text, "level": ev.level},
+                at=now,
+                user_id=user_id,
+            )
+        return IngestResult(accepted=True, stored=True, session_id=session_id)
+
+    @staticmethod
+    def _add_sensor(
+        db: AsyncSession, s: StudySession, now: datetime, msg: SensorMessage, change: str | None
+    ) -> list[SessionEvent]:
+        db.add(
+            SensorReading(
+                session_id=s.id,
+                received_at=now,
+                t_s=round(sessions.elapsed(s, now), 1),
+                device_session_id=msg.session_id,
+                timer_state=msg.timer_state,
+                elapsed_s=msg.elapsed_s,
+                light=msg.light,
+                temperature=msg.temperature,
+                humidity=msg.humidity,
+                motion=msg.motion,
+                dock=msg.dock,
+            )
+        )
+        if msg.session_id is not None:
+            s.device_session_id = msg.session_id
+        events = []
+        if change == "pickup":
+            events.append(sessions.new_event(s, kind="pickup", text=sessions.PICKUP_TEXT, level="MODERATE", now=now))
+        elif change == "return":
+            events.append(sessions.new_event(s, kind="return", text=sessions.RETURN_TEXT, level="LOW", now=now))
+        db.add_all(events)
+        return events
+
+    @staticmethod
+    async def _add_prediction(
+        db: AsyncSession, s: StudySession, now: datetime, msg: PredictionMessage
+    ) -> list[SessionEvent]:
+        prev = await db.scalar(
+            select(Prediction.label)
+            .where(Prediction.session_id == s.id)
+            .order_by(Prediction.received_at.desc(), Prediction.id.desc())
+            .limit(1)
+        )
+        db.add(
+            Prediction(
+                session_id=s.id,
+                received_at=now,
+                t_s=round(sessions.elapsed(s, now), 1),
+                window_start_s=msg.window_start_s,
+                label=msg.label,
+                proba=dict(msg.proba),
+                features=dict(msg.features),
+            )
+        )
+        events = []
+        if prev is not None and prev != msg.label:
+            text = sessions.level_change_text(msg.label, prev)
+            events.append(sessions.new_event(s, kind="level", text=text, level=msg.label, now=now))
+        db.add_all(events)
+        return events
