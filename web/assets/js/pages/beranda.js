@@ -10,11 +10,11 @@ FB.onReady(() => {
     $("#hero").innerHTML =
       FB.buddyHTML({ face: "happy", text: `${s.sessions} SESI`, badge: "ok" }) +
       `<div class="hero-body"><h2>${FB.esc(s.title)}</h2><p>${FB.esc(s.text)}</p>` +
-      `<div class="chips"><span class="chip">Total ${s.sessions} Sesi</span><span class="chip">Fokus ${FB.dur(s.focusMin)}</span>` +
-      `<span class="chip">Streak ${s.streak} hari</span></div></div>`;
+      `<div class="chips"><span class="chip">${s.sessions} sesi</span><span class="chip">Fokus ${FB.dur(s.focusMin)}</span>` +
+      `<span class="chip">${s.streak} hari beruntun</span></div></div>`;
     $("#stats").innerHTML = [
       ["Total sesi", `${s.sessions} sesi`, s.delta, "low"],
-      ["Total waktu fokus", FB.dur(s.focusMin), `Rata-rata ${s.avgMin} mnt/sesi`, ""],
+      ["Total waktu fokus", FB.dur(s.focusMin), `Rata-rata ${s.avgMin} mnt per sesi`, ""],
       ["Kelembapan saat ini", e ? `${FB.num(e.humidity, 0)}%` : "–", e ? `Kondisi ruang ${e.status.toLowerCase()}` : "Sensor belum mengirim data", ""],
       ["Suhu & cahaya", e ? `${FB.num(e.temp)} °C` : "–", e ? `Cahaya ${FB.num(e.light, 0)} · ${e.lightLabel || "–"}` : "Nyalakan alat untuk melihat kondisi ruang", ""],
     ].map(([k, v, sub, cls]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s ${cls}">${FB.esc(sub)}</div></div>`).join("");
@@ -31,14 +31,14 @@ FB.onReady(() => {
   const user = FB.user();
   $("#insight-text").textContent = data.insight.text;
   // Analisis LLM belum ada: tulis apa adanya sumber wawasannya.
-  $("#insight-src").textContent = { rule: "Aturan sederhana", none: "Data belum cukup" }[data.insight.source] || "Analisis LLM";
+  $("#insight-src").textContent = { rule: "Dari skor sesimu", none: "Data belum cukup" }[data.insight.source] || "";
   $("#insight-tags").innerHTML = data.insight.tags.map((t, i) => `<span class="chip ${i === 0 ? "low" : "soft"}">${FB.esc(t)}</span>`).join("");
-  $("#insight-acc").textContent = `Akun: ${user.name}`;
+  $("#insight-acc").textContent = `${FB.data.summary.all.sessions} sesi tercatat di akun ${user.name}`;
 
   const last = FB.sessions()[0];
   const active = FB.active();
   const rows = [
-    `<div class="row"><div><b>Kamera &amp; sensor</b><small>Pemrosesan lokal</small></div><span class="badge-sm ${data.device.online ? "low" : "high"}">${data.device.online ? "Siap" : "Offline"}</span></div>`,
+    `<div class="row"><div><b>Kamera &amp; sensor</b><small>Gambar diproses di alat</small></div><span class="badge-sm ${data.device.online ? "low" : "high"}">${data.device.online ? "Terhubung" : "Terputus"}</span></div>`,
   ];
   if (active) {
     rows.push(`<div class="row"><div><b>Sesi berjalan</b><small>${FB.METHOD[active.method]}</small></div><a class="link" href="sesi.html">Buka</a></div>`);
