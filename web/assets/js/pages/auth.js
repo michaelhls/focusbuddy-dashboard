@@ -1,6 +1,5 @@
-/* Masuk & Daftar.
- * BELUM ada backend: form hanya divalidasi di browser, lalu nama/email disimpan lokal supaya tampil di dashboard.
- * Nanti ganti blok "simpan lalu pindah" dengan panggilan API login/register.
+/* Masuk & Daftar lewat POST /api/auth/login dan /api/auth/register.
+ * Form dicek dulu di browser (aturan sama dengan backend), lalu galat dari backend ditampilkan di kolomnya.
  */
 (function () {
   "use strict";
@@ -39,14 +38,35 @@
     field.classList.toggle("bad", !ok);
     return ok;
   };
+  // Pesan galat dari backend menggantikan sementara pesan bawaan kolom.
+  function setErr(field, message) {
+    const p = field.querySelector(".err");
+    if (!p) return;
+    if (p.dataset.orig === undefined) p.dataset.orig = p.textContent;
+    p.textContent = message || p.dataset.orig;
+  }
   document.querySelectorAll("[data-f] input").forEach((input) => {
-    input.addEventListener("blur", () => { if (input.value) check(input.closest("[data-f]").dataset.f); });
-    input.addEventListener("input", () => input.closest("[data-f]").classList.remove("bad"));
+    const field = input.closest("[data-f]");
+    input.addEventListener("blur", () => { if (input.value) check(field.dataset.f); });
+    input.addEventListener("input", () => { field.classList.remove("bad"); setErr(field, ""); });
   });
 
-  function enter(user) {
-    FB.store.set("user", Object.assign({ role: "Pelajar" }, user));
-    location.href = "beranda.html";
+  function enter(res) {
+    FB.api.signIn(res);
+    const next = new URLSearchParams(location.search).get("next");
+    // Hanya halaman di folder ini, supaya ?next= tidak bisa dipakai mengarahkan ke situs lain.
+    location.href = next && /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : "beranda.html";
+  }
+
+  function showError(err) {
+    const shown = (err.errors || [])
+      .map((e) => ({ el: e.field && document.querySelector(`[data-f="${e.field}"]`), message: e.message }))
+      .filter((e) => e.el);
+    if (err.code === "email_taken") shown.push({ el: document.querySelector('[data-f="email"]'), message: err.message });
+    if (err.code === "invalid_credentials") shown.push({ el: document.querySelector('[data-f="password"]'), message: err.message });
+    shown.forEach(({ el, message }) => { setErr(el, message); el.classList.add("bad"); });
+    if (shown.length) shown[0].el.querySelector("input").focus();
+    else FB.toast(err.message);
   }
 
   $("#form").addEventListener("submit", (ev) => {
@@ -57,20 +77,22 @@
       document.querySelector(`[data-f="${bad[0]}"] input`).focus();
       return;
     }
-    const email = val("email");
-    const fromEmail = email.split("@")[0].replace(/[^a-zA-Z]+/g, " ").trim();
-    const name = page === "daftar" ? val("name") : (fromEmail ? fromEmail.charAt(0).toUpperCase() + fromEmail.slice(1) : "Pelajar");
-    enter({ name, email });
+    const btn = ev.target.querySelector('[type="submit"]');
+    const body = { email: val("email"), password: $("#password").value };
+    if (page === "daftar") body.name = val("name");
+    btn.disabled = true;
+    FB.api.post(page === "daftar" ? "/auth/register" : "/auth/login", body)
+      .then(enter)
+      .catch((err) => { btn.disabled = false; showError(err); });
   });
 
   $("#google").addEventListener("click", () => {
-    FB.toast("Login Google disambungkan nanti bersama backend. Sementara pakai akun contoh.");
-    setTimeout(() => enter({ name: FB.data.user.name, email: FB.data.user.email }), 900);
+    FB.toast("Masuk dengan Google belum tersedia. Pakai email dan sandi dulu, ya.");
   });
 
   const forgot = $("#forgot");
   if (forgot) forgot.addEventListener("click", (ev) => {
     ev.preventDefault();
-    FB.toast("Reset sandi menyusul setelah backend siap.");
+    FB.toast("Reset sandi lewat email belum tersedia. Hubungi admin tim untuk mengganti sandimu.");
   });
 })();
