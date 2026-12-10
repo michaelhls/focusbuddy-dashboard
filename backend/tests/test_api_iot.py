@@ -1,0 +1,219 @@
+"""Jalur HTTP alat (/api/iot/*) dan alur lengkap: data alat masuk ke sesi lalu jadi ringkasan."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.main import create_app
+
+from .helpers import DEVICE, FakeClock, assert_error, make_settings, prediction, sensor, start_session, vision
+
+
+def _post(client: TestClient, kind: str, body: Any, headers: dict[str, str] | None = DEVICE) -> Any:
+    return client.post(f"/api/iot/{kind}", json=body, headers=headers or {})
+
+
+class TestDeviceKey:
+    @pytest.mark.parametrize(
+        "headers", [None, {"X-Device-Key": ""}, {"X-Device-Key": "salah"}, {"x-device-key": "KUNCI-ALAT-UJI"}]
+    )
+    def test_rejected(self, client: TestClient, headers: dict[str, str] | None) -> None:
+        assert_error(_post(client, "sensor", sensor(), headers), 401, "device_key_invalid")
+
+    def test_header_name_is_case_insensitive(self, client: TestClient) -> None:
+        assert _post(client, "sensor", sensor(), {"x-device-key": "kunci-alat-uji"}).status_code == 202
+
+    def test_disabled_without_key(self, tmp_path: Path) -> None:
+        with TestClient(create_app(make_settings(tmp_path, device_key=""))) as c:
+            assert_error(_post(c, "sensor", sensor()), 503, "device_http_disabled")
+
+    def test_user_token_is_not_a_device_key(self, client: TestClient, auth: dict[str, str]) -> None:
+        assert_error(_post(client, "sensor", sensor(), auth), 401, "device_key_invalid")
+
+
+class TestIngestHttp:
+    def test_accepted_without_session(self, client: TestClient, auth: dict[str, str]) -> None:
+        r = _post(client, "sensor", sensor())
+        assert r.status_code == 202 and r.json() == {"accepted": True, "stored": False, "sessionId": None}
+        live = client.get("/api/live", headers=auth).json()
+        assert live["sensor"] == {"light": 2310.0, "temperature": 28.4, "humidity": 71.0, "motion": 0}
+        assert live["deviceSessionId"] == "S07" and live["online"] is True
+
+    @pytest.mark.parametrize(
+        ("kind", "body", "needle"),
+        [
+            ("sensor", sensor(light=5000), "light"),
+            ("sensor", sensor(timer_state="stop"), "timer_state"),
+            ("vision", {"label": "cat"}, "label"),
+            ("prediction", {**prediction("LOW"), "label": "HIGH"}, "argmax"),
+            ("prediction", {"label": "LOW"}, "window_start_s"),
+            ("sensor", [1, 2], "objek JSON"),
+        ],
+    )
+    def test_invalid_payload_is_recorded(
+        self, client: TestClient, auth: dict[str, str], kind: str, body: Any, needle: str
+    ) -> None:
+        r = assert_error(_post(client, kind, body), 422, "invalid_payload")
+        assert needle in r["detail"]
+        stats = client.get("/api/device", headers=auth).json()["stats"]
+        assert stats["invalid"] == 1 and needle in stats["lastError"]
+
+    def test_not_json(self, client: TestClient) -> None:
+        r = client.post("/api/iot/sensor", content=b"light=2310", headers={**DEVICE, "Content-Type": "text/plain"})
+        assert_error(r, 422, "invalid_payload")
+
+    def test_body_too_large(self, client: TestClient) -> None:
+        big = json.dumps(sensor(pad="x" * 70_000))
+        r = client.post("/api/iot/sensor", content=big, headers={**DEVICE, "Content-Type": "application/json"})
+        assert_error(r, 413, "payload_too_large")
+
+    def test_vision_updates_phone_visible(self, client: TestClient, auth: dict[str, str]) -> None:
+        for label in ("phone_visible", "phone_visible", "book_only"):
+            assert _post(client, "vision", vision(label=label, scores={})).status_code == 202
+        assert client.get("/api/live", headers=auth).json()["phoneVisible"] is True
+
+    def test_prediction_shown_live(self, client: TestClient, auth: dict[str, str]) -> None:
+        _post(client, "prediction", prediction("HIGH"))
+        live = client.get("/api/live", headers=auth).json()
+        assert live["prediction"]["label"] == "HIGH" and live["prediction"]["proba"]["HIGH"] == 0.8
+
+
+class TestSessionFlow:
+    """Alat mengirim data selama sesi berjalan, lalu ringkasan dihitung saat sesi diakhiri."""
+
+    def _tick(self, client: TestClient, clock: FakeClock, seconds: float, **over: Any) -> Any:
+        clock.advance(seconds)
+        return _post(client, "sensor", sensor(**over))
+
+    def test_full_session(self, client: TestClient, auth: dict[str, str], clock: FakeClock) -> None:
+        sid = start_session(client, auth)["id"]
+        assert self._tick(client, clock, 1, dock=1, motion=0, temperature=27.0, humidity=70, light=2400).json() == {
+            "accepted": True,
+            "stored": True,
+            "sessionId": sid,
+        }
+        self._tick(client, clock, 60, dock=0, motion=1, temperature=28.0, humidity=72, light=2300)  # HP diangkat
+        self._tick(client, clock, 60, dock=1, motion=0, temperature=29.0, humidity=74, light=2500)  # kembali
+        clock.advance(10)
+        _post(client, "prediction", prediction("LOW"))
+        clock.advance(10)
+        _post(client, "prediction", prediction("HIGH"))
+
+        client.post(f"/api/sessions/{sid}/pause", headers=auth)
+        r = self._tick(client, clock, 30, dock=0, temperature=40.0)  # saat dijeda: tidak disimpan
+        assert r.json()["stored"] is False
+        client.post(f"/api/sessions/{sid}/resume", headers=auth)
+        self._tick(client, clock, 1, dock=1, temperature=28.0, humidity=72, light=2400)
+
+        clock.advance(10 * 60)
+        out = client.post(f"/api/sessions/{sid}/end", headers=auth).json()
+
+        assert out["dataSource"] == "device"
+        assert out["pickups"] == 1
+        assert out["temp"] == {"avg": 28.0, "min": 27.0, "max": 29.0}  # bacaan 40 °C saat jeda tidak ikut
+        assert out["humidity"] == 72 and out["light"] == 2400 and out["motion"] == 1
+        # rata-rata peluang: LOW (0,8+0,05)/2 = 0,425, HIGH 0,425, MODERATE 0,15 -> seri, urutan kelas: LOW
+        assert out["level"] == "LOW" and out["score"] == round(100 * (0.425 + 0.5 * 0.15))
+        assert out["minutes"] == 12  # 141 dtk + 1 + 600 setelah jeda = 742 dtk
+        assert len(out["pattern"]) == 11 and len(out["patternHeights"]) == 11
+        assert "suhu 28,0 °C" in out["report"] and "cahaya 2400" in out["report"]
+        texts = [e[1] for e in out["events"]]
+        assert texts[:4] == [
+            "Sesi Pomodoro dimulai",
+            "HP diangkat dari tempatnya",
+            "HP kembali ke tempatnya",
+            "Distraksi naik ke tinggi",
+        ]
+        assert texts[-1].startswith("Sesi selesai · streak terbaik ")
+        levels = {e[1]: e[2] for e in out["events"]}
+        assert levels["HP diangkat dari tempatnya"] == "MODERATE" and levels["Distraksi naik ke tinggi"] == "HIGH"
+
+    def test_data_goes_to_latest_running_session(self, client: TestClient, register: Any, clock: FakeClock) -> None:
+        a = register("a@contoh.com")
+        b = register("b@contoh.com")
+        sid_a = start_session(client, a)["id"]
+        clock.advance(5)
+        sid_b = start_session(client, b)["id"]
+        assert _post(client, "sensor", sensor()).json()["sessionId"] == sid_b
+        client.post(f"/api/sessions/{sid_b}/pause", headers=b)
+        assert _post(client, "sensor", sensor()).json()["sessionId"] == sid_a
+
+    def test_deleting_session_removes_its_device_data(
+        self, client: TestClient, auth: dict[str, str], clock: FakeClock
+    ) -> None:
+        sid = start_session(client, auth)["id"]
+        self._tick(client, clock, 1, dock=1)
+        self._tick(client, clock, 1, dock=0)
+        _post(client, "prediction", prediction())
+        assert client.delete(f"/api/sessions/{sid}", headers=auth).status_code == 204
+
+        async def count() -> list[int]:
+            from sqlalchemy import func, select
+
+            from backend.db.models import Prediction, SensorReading, SessionEvent
+
+            async with client.app.state.sessionmaker() as db:  # type: ignore[attr-defined]
+                return [
+                    await db.scalar(select(func.count()).select_from(m))
+                    for m in (SensorReading, Prediction, SessionEvent)
+                ]
+
+        assert client.portal.call(count) == [0, 0, 0]  # type: ignore[union-attr]
+
+
+class TestDashboard:
+    def test_shape_matches_web_data(self, client: TestClient, auth: dict[str, str], clock: FakeClock) -> None:
+        sid = start_session(client, auth)["id"]
+        clock.advance(1)
+        _post(client, "sensor", sensor())
+        clock.advance(20 * 60)
+        client.post(f"/api/sessions/{sid}/end", headers=auth)
+
+        d = client.get("/api/dashboard", headers=auth).json()
+        assert set(d) == {
+            "user",
+            "device",
+            "summary",
+            "trend7",
+            "env",
+            "insight",
+            "flow",
+            "target",
+            "sensorsStart",
+            "sessions",
+        }
+        assert set(d["summary"]) == {"today", "week", "all"}
+        assert set(d["summary"]["today"]) == {"sessions", "focusMin", "avgMin", "streak", "delta", "title", "text"}
+        assert d["summary"]["today"]["sessions"] == 1 and d["summary"]["today"]["focusMin"] == 20
+        assert len(d["trend7"]) == 7 and d["trend7"][-1] == {
+            "d": "Jum",
+            "date": "2026-12-11",
+            "min": 20,
+            "level": "LOW",
+        }
+        assert d["env"] == {
+            "temp": 28.4,
+            "humidity": 71.0,
+            "light": 2310.0,
+            "lightLabel": "Terang sekali",
+            "status": "Perlu diatur",
+        }
+        assert d["target"] == {"tempMax": 25.0, "tempIdeal": 24.0, "humMin": 45.0, "humMax": 65.0, "lightMax": 900.0}
+        assert [f["name"] for f in d["flow"]] == ["ESP32 DevKit", "ESP32-CAM", "Layanan model", "Dashboard"]
+        assert d["sensorsStart"]["light"] == 2310.0
+        assert set(d["device"]) >= {"name", "firmware", "online"}
+        assert d["sessions"][0]["id"] == sid and d["insight"]["source"] == "none"
+
+    def test_summary_and_trend_endpoints(self, client: TestClient, auth: dict[str, str]) -> None:
+        r = client.get("/api/stats/summary?range=today", headers=auth)
+        assert r.status_code == 200 and r.json()["sessions"] == 0
+        assert len(client.get("/api/stats/trend?days=14", headers=auth).json()) == 14
+        assert_error(client.get("/api/stats/summary?range=month", headers=auth), 422, "validation_error")
+        assert_error(client.get("/api/stats/trend?days=0", headers=auth), 422, "validation_error")
+        assert_error(client.get("/api/stats/trend?days=32", headers=auth), 422, "validation_error")
+        assert_error(client.get("/api/dashboard"), 401, "not_authenticated")
