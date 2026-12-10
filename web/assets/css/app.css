@@ -469,30 +469,41 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
 .cta p { color: var(--muted); font-size: .92rem; }
 .pub-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 24px; color: var(--muted); font-size: .85rem; }
 
-.auth { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 34px; align-items: stretch; }
-.auth-art { background: var(--hero); border-radius: 24px; padding: 48px; display: flex; flex-direction: column; }
+.auth { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: stretch; }
+.auth-art { background: var(--hero); border-radius: 24px; padding: 40px; display: flex; flex-direction: column; }
 .auth-art h1 { font-size: 2.3rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
 .auth-art > p { color: var(--muted); font-size: .9rem; margin-top: 12px; max-width: 620px; }
-.auth-art .buddy { margin: 48px auto; }
+.auth-art .buddy { margin: 32px auto; }
 .auth-feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: auto; }
 .auth-feats > div { background: var(--card); border-radius: 18px; padding: 16px; }
 .auth-feats .ic-box { margin-bottom: 14px; }
 .auth-feats b { display: block; font-weight: 600; font-size: .95rem; margin-bottom: 6px; }
 .auth-feats small { color: var(--muted); font-size: .82rem; }
-.auth-form { background: var(--card); border-radius: 24px; padding: 48px; display: flex; flex-direction: column; justify-content: center; box-shadow: var(--shadow); }
-.auth-form form { display: flex; flex-direction: column; gap: 18px; }
-.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--inner); padding: 6px; border-radius: 2px; margin-bottom: 18px; }
-.auth-tabs a { text-align: center; padding: 8px; color: var(--muted); font-weight: 500; font-size: .95rem; border-radius: 2px; }
+/* Kartu form: isinya dibatasi 420px supaya kolom isian tidak terlalu lebar, lalu diletakkan di tengah kartu.
+   Jarak memakai kelipatan 8px; sudut kolom isian dan tab 12px, sama dengan tombol. */
+.auth-form { background: var(--card); border-radius: 24px; padding: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: var(--shadow); }
+.auth-form > * { width: 100%; max-width: 420px; }
+.auth-form form { display: flex; flex-direction: column; gap: 16px; }
+.auth-form .btn { height: 48px; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--inner); padding: 4px; border-radius: 12px; margin-bottom: 24px; }
+.auth-tabs a { display: grid; place-items: center; min-height: 44px; color: var(--muted); font-weight: 500; font-size: 1rem; border-radius: 9px; transition: color .15s; }
+.auth-tabs a:hover { color: var(--text); }
 .auth-tabs a.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
-.field label { display: flex; justify-content: space-between; font-weight: 500; font-size: .92rem; margin-bottom: 6px; }
-.field label a { color: var(--primary-text); font-size: .78rem; font-weight: 600; }
-.input { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; background: var(--inner); border: 1px solid var(--line); border-radius: 2px; }
-.input:focus-within { border-color: var(--primary); }
-.input input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: .92rem; }
+:root[data-theme="dark"] .auth-tabs a.on { background: var(--primary-soft); }
+/* Satu kolom: dua kolom kata sandi berdampingan membuat petunjuknya terpotong. */
+.auth-form form .grid { grid-template-columns: 1fr; gap: 16px; }
+.field label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: .875rem; margin-bottom: 8px; }
+.field label a { color: var(--primary-text); font-size: .8rem; font-weight: 600; }
+.input { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px 0 16px; background: var(--inner); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+.input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+/* 16px: di bawah itu Safari iPhone memperbesar layar saat kolom diketuk. */
+.input input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 1rem; color: var(--text); }
 .input input::placeholder { color: var(--faint); }
 .input .ic { color: var(--muted); width: 16px; height: 16px; }
-.input button { border: 0; background: none; padding: 0; color: var(--muted); display: grid; }
-.field .err { color: var(--high-text); font-size: .78rem; margin-top: 4px; display: none; }
+.input > span:first-child { display: grid; flex: none; }
+.input button { border: 0; background: none; padding: 0; color: var(--muted); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; flex: none; }
+.input button:hover { background: var(--inner-2); color: var(--text); }
+.field .err { color: var(--high-text); font-size: .8rem; margin-top: 6px; display: none; }
 .field.bad .err { display: block; }
 .field.bad .input { border-color: var(--high); }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .82rem; }
@@ -517,7 +528,11 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
   .live-grid > .col, .detail-grid > .col { display: contents; }
   .detail-grid .o-pola { order: 1; } .detail-grid .o-lap { order: 2; } .detail-grid .o-kej { order: 3; }
   .land-hero { grid-template-columns: 1fr; }
-  .auth { grid-template-columns: 1fr; }
+  /* Kolom perkenalan menyempit: fitur jadi daftar satu kolom, ikon di kiri. */
+  .auth-feats { grid-template-columns: 1fr; gap: 8px; }
+  .auth-feats > div { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 12px 16px; }
+  .auth-feats .ic-box { grid-row: span 2; margin: 0; }
+  .auth-feats b { margin: 0; }
 }
 
 @media (max-width: 900px) {
@@ -550,7 +565,7 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
   .logo-sm.big b { font-size: 1.1rem; }
   .logo-sm.big .brand-logo { width: 36px; height: 36px; border-radius: 10px; }
   .logo-sm.big .brand-logo img { width: 28px; }
-  .auth { margin-top: 16px; gap: 16px; }
+  .auth { grid-template-columns: 1fr; margin-top: 16px; gap: 16px; }
   .auth-art { text-align: center; align-items: center; padding: 24px 20px; }
   .auth-art #art-buddy { order: -1; }
   .auth-art .buddy { margin: 0 auto 12px; width: 110px; }
