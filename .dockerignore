@@ -1,0 +1,10 @@
+# Image backend hanya butuh tiga folder ini.
+*
+!focusbuddy/
+!backend/
+!web/
+backend/.env
+backend/data/
+backend/tests/
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,59 @@
+# FocusBuddy di Docker: backend (API + dashboard web) dan broker MQTT.
+#
+#   docker compose up -d --build                  buka http://localhost:8000
+#   docker compose --profile simulasi up -d       ditambah alat pura-pura (tanpa ESP32)
+#   docker compose logs -f backend                lihat log
+#   docker compose down                           matikan (data tetap ada di volume backend-data)
+#
+# ESP32 dan services/inference_service.py menyambung ke broker di <IP laptop>:1883.
+name: focusbuddy
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      # Ditimpa di sini supaya backend/.env untuk Windows (mis. path database) tidak terbawa ke container.
+      FB_MQTT_ENABLED: "true"
+      FB_MQTT_HOST: mosquitto
+      FB_MQTT_PORT: "1883"
+      FB_DATABASE_URL: sqlite+aiosqlite:////app/backend/data/focusbuddy.db
+      FB_SECRET_KEY_FILE: /app/backend/data/secret_key
+    volumes:
+      - backend-data:/app/backend/data
+      - ./web:/app/web:ro  # edit web/ langsung terlihat tanpa build ulang (kode backend tetap perlu --build)
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  # Pura-pura jadi ESP32 DevKit + ESP32-CAM (tools/mqtt_fake_publisher.py). Hanya jalan dengan --profile simulasi.
+  simulator:
+    profiles: ["simulasi"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "tools/mqtt_fake_publisher.py", "--broker", "mosquitto", "--scenario-seconds", "60"]
+    volumes:
+      - ./tools/mqtt_fake_publisher.py:/app/tools/mqtt_fake_publisher.py:ro
+    depends_on:
+      - mosquitto
+    healthcheck:
+      disable: true  # bukan server, jadi cek /api/health dari Dockerfile tidak berlaku
+    restart: on-failure
+
+volumes:
+  backend-data:
