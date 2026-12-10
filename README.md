@@ -6,7 +6,7 @@ Asisten meja belajar untuk pelajar, dengan maskot **Buddy**, untuk Final Project
 - **Dashboard web** (`web/`): HTML + CSS + JS biasa, tanpa build. Tampilan sesuai desain Figma tim, desktop dan HP, mode terang/gelap.
 - **Jalur IoT** (Python): ESP32 kirim data lewat MQTT, inference service menebak tingkat distraksi lalu memerintah OLED, LED, dan buzzer.
 
-> **Backend dashboard belum ada.** Halaman web memakai data contoh (`web/assets/js/data.js`) dan menyimpan login, preferensi, dan riwayat sementara di `localStorage` browser. Sesi berjalan disimulasikan di `web/assets/js/pages/sesi.js`.
+> **Backend sudah ada di `backend/`, tapi halaman web belum disambungkan.** Halaman web masih memakai data contoh (`web/assets/js/data.js`) dan menyimpan login, preferensi, dan riwayat sementara di `localStorage` browser. Sesi berjalan disimulasikan di `web/assets/js/pages/sesi.js`. Cara menyambungkannya ada di `backend/README.md`.
 
 ```
 app.py                        dashboard Streamlit yang ter-deploy (streamlit run app.py)
@@ -38,6 +38,7 @@ tools/train_example.py        contoh training + format file model
 tools/mqtt_fake_publisher.py  pura-pura jadi ESP32, untuk tes mode Alat
 tools/export_oled_bitmaps.py  ekspor wajah ke firmware/faces_oled.h
 tools/make_demo_csv.py        buat CSV contoh sintetis (hanya untuk coba)
+backend/                      API FastAPI + SQLite untuk web/ dan data alat (lihat backend/README.md)
 ```
 
 ## Menjalankan dashboard web
@@ -47,7 +48,7 @@ Tidak perlu internet: font dan semua skrip disimpan lokal.
 
 Untuk menyambungkan ke alat nanti, browser tidak bisa membaca MQTT di port 1883 langsung. Pilihannya:
 1. nyalakan listener WebSocket di Mosquitto lalu subscribe dari `web/` pakai `mqtt.js`, atau
-2. buat backend kecil (mis. FastAPI) yang subscribe MQTT memakai `focusbuddy/sources.py`, lalu meneruskan data ke web lewat API/WebSocket. Login dan riwayat sesi juga butuh backend ini.
+2. pakai `backend/` (FastAPI): backend ini subscribe MQTT lalu meneruskan data ke web lewat API dan WebSocket, sekaligus menyimpan akun dan riwayat sesi. Lihat `backend/README.md`.
 
 ## Menjalankan dashboard Streamlit & jalur IoT (Windows)
 
@@ -105,7 +106,7 @@ python services\inference_service.py
 Service ini jalan terpisah dari dashboard. Jadi OLED/LED/buzzer tetap bereaksi walaupun dashboard ditutup.
 
 ### 3. Dashboard
-Belum tersambung. Lihat "Menjalankan dashboard web" untuk cara menyambungkannya nanti.
+Jalankan `backend/` dengan `FB_MQTT_ENABLED=true` (lihat `backend/README.md`). Data alat lalu terlihat di `GET /api/live` dan WebSocket `/api/live/ws`. Halaman `web/` belum memakainya.
 
 ### Tes sebelum alat siap
 ```bat
