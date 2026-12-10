@@ -29,7 +29,7 @@
 
   function offlineMessage() {
     const where = base() || location.origin;
-    return `Backend di ${where} belum bisa dihubungi. Jalankan "docker compose up -d" dari folder repo, lalu muat ulang halaman ini.`;
+    return `Server FocusBuddy di ${where} belum menyala. Jalankan "docker compose up -d" di folder proyek, lalu muat ulang halaman ini.`;
   }
 
   async function request(method, path, body) {
@@ -47,7 +47,7 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* bukan JSON */ }
     if (!res.ok) {
-      const message = (data && data.detail) || `Server membalas ${res.status}. Coba lagi sebentar lagi.`;
+      const message = (data && data.detail) || `Server sedang bermasalah (kode ${res.status}). Tunggu sebentar, lalu coba lagi.`;
       // Token habis atau dicabut: kembali ke halaman masuk, lalu ke halaman ini lagi setelah masuk.
       if (res.status === 401 && token && !path.startsWith("/auth/")) FB.api.toLogin();
       throw new ApiError(res.status, (data && data.code) || `http_${res.status}`, message, data && data.errors);

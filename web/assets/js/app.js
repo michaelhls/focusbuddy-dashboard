@@ -177,7 +177,7 @@
   };
 
   FB.logout = () => {
-    if (FB.active() && !confirm("Sesi masih berjalan dan tetap tercatat di server. Tetap keluar?")) return;
+    if (FB.active() && !confirm("Sesimu masih berjalan dan tetap mencatat data alat setelah kamu keluar. Keluar sekarang?")) return;
     FB.api.signOut();
     location.href = "index.html";
   };
@@ -234,8 +234,8 @@
     const running = !!FB.active();
     const items = [
       ["beranda", "beranda.html", "home", "Beranda"],
-      ["mulai", "mulai-sesi.html", "play", "Mulai Sesi"],
-      ["sesi", "sesi.html", "video", running ? "Sesi Aktif" : "Sesi Berjalan"],
+      ["mulai", "mulai-sesi.html", "play", "Mulai sesi"],
+      ["sesi", "sesi.html", "video", "Sesi berjalan"],
       ["riwayat", "riwayat.html", "history", "Riwayat"],
       ["akun", "akun.html", "account", "Akun"],
     ];
@@ -245,7 +245,7 @@
       `<a class="brand" href="beranda.html"><span class="brand-logo"><img src="assets/img/buddy-logo.svg" alt=""></span><span class="brand-name">FocusBuddy</span></a>` +
       `<nav class="nav" aria-label="Menu utama">${items.map(([key, href, ic, label]) =>
         `<a href="${href}" class="${key === active ? "active" : ""}"${key === active ? ' aria-current="page"' : ""}>${FB.icon(ic)}${label}</a>`).join("")}</nav>` +
-      `<div class="device-card"><i class="dot ${dev.online ? "low" : "high"}" title="${dev.online ? "Online" : "Offline"}"></i>` +
+      `<div class="device-card"><i class="dot ${dev.online ? "low" : "high"}" title="${dev.online ? "Alat terhubung" : "Alat terputus"}"></i>` +
       `<b>${FB.esc(dev.name)}</b><br>${FB.esc(user.name)} · ${FB.esc(user.role || "Pelajar")}</div>`;
     const app = document.querySelector(".app");
     app.prepend(side);
