@@ -1,8 +1,9 @@
 /* Bagian bersama semua halaman: tema, sidebar + bottom nav, ikon, helper angka & grafik.
  *
  * Dimuat di <head> (tanpa defer) supaya tema terpasang sebelum halaman tergambar (tidak berkedip).
- * Kerangka halaman dipasang saat DOMContentLoaded kalau <body data-nav="..."> ada.
- * Penyimpanan sementara memakai localStorage. Nanti diganti backend.
+ * Di halaman aplikasi (<body data-nav="...">), data diambil dari GET /api/dashboard dulu (lihat api.js),
+ * baru kerangka halaman dipasang dan FB.onReady(...) di script halaman dijalankan.
+ * localStorage hanya untuk token, tema, dan alamat API (FB.store).
  */
 (function () {
   "use strict";
@@ -90,6 +91,9 @@
     HIGH: { cls: "high", name: "Tinggi", face: "worried" },
     INFO: { cls: "info", name: "Info", face: "happy" },
   };
+  // Sesi atau hari tanpa data alat: backend sengaja tidak menebak tingkatnya.
+  FB.NO_LEVEL = { cls: "gray", name: "Belum ada data", face: "idle" };
+  FB.lv = (level) => FB.LEVEL[level] || FB.NO_LEVEL;
   FB.METHOD = { pomodoro: "Pomodoro", bebas: "Fokus Bebas" };
 
   const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -106,23 +110,12 @@
     return FB.dayName(d);
   };
 
-  // ---------------------------------------------------------------- Data pengguna & sesi
-  FB.user = () => FB.store.get("user") || FB.data.user;
-  FB.active = () => FB.store.get("active");
-  FB.prefs = () => Object.assign({ buzzer: true, daily: true, method: "pomodoro", preset: "25/5", cycles: 4 }, FB.store.get("prefs", {}));
-
-  // Sesi dari data contoh + sesi yang baru diakhiri di browser ini (disimpan lokal, terbaru di atas).
-  FB.sessions = () => {
-    const local = FB.store.get("history", []);
-    const demo = FB.data.sessions.map((s) => {
-      const date = new Date();
-      date.setDate(date.getDate() - s.dayOffset);
-      const [h, m] = s.start.split(":").map(Number);
-      date.setHours(h, m, 0, 0);
-      return Object.assign({}, s, { date: date.toISOString() });
-    });
-    return local.concat(demo).sort((a, b) => new Date(b.date) - new Date(a.date));
-  };
+  // ---------------------------------------------------------------- Data pengguna & sesi (dari GET /api/dashboard)
+  FB.data = null;
+  FB.user = () => FB.data.user;
+  FB.active = () => FB.data.active;
+  FB.prefs = () => FB.data.prefs;
+  FB.sessions = () => FB.data.sessions; // 20 sesi terbaru, terbaru di atas. Riwayat lengkap: GET /api/sessions
 
   // ---------------------------------------------------------------- Potongan HTML
   FB.buddyHTML = ({ face = "happy", text = "", mood = "none", size = "", badge = "", float = true } = {}) => {
@@ -134,7 +127,7 @@
   /** Grafik batang berwarna tingkat. items: [{h: 0-100, level, label}] */
   FB.barChart = (items, { tall = false, spreadLabels = null } = {}) => {
     const bars = items.map((it, i) =>
-      `<div class="bar ${FB.LEVEL[it.level].cls}" style="height:${Math.max(4, it.h)}%;animation-delay:${i * 40}ms" title="${FB.esc(it.label || "")} · ${FB.LEVEL[it.level].name}"></div>`).join("");
+      `<div class="bar ${FB.lv(it.level).cls}" style="height:${Math.max(4, it.h)}%;animation-delay:${i * 40}ms" title="${FB.esc(it.label || "")} · ${FB.lv(it.level).name}"></div>`).join("");
     const labels = spreadLabels
       ? `<div class="chart-x spread">${spreadLabels.map((l) => `<span>${FB.esc(l)}</span>`).join("")}</div>`
       : `<div class="chart-x">${items.map((it) => `<span>${FB.esc(it.label || "")}</span>`).join("")}</div>`;
@@ -184,11 +177,28 @@
   };
 
   FB.logout = () => {
-    if (FB.active() && !confirm("Sesi masih berjalan. Tetap keluar? Sesi akan dihentikan tanpa disimpan.")) return;
-    FB.store.del("user");
-    FB.store.del("active");
+    if (FB.active() && !confirm("Sesi masih berjalan dan tetap tercatat di server. Tetap keluar?")) return;
+    FB.api.signOut();
     location.href = "index.html";
   };
+
+  // ---------------------------------------------------------------- Muat data dari backend
+  let markReady;
+  FB.ready = new Promise((resolve) => { markReady = resolve; });
+  /** Jalankan render halaman setelah FB.data siap. */
+  FB.onReady = (fn) => FB.ready.then(fn).catch((err) => {
+    console.error(err);
+    FB.toast("Sebagian halaman gagal ditampilkan. Muat ulang halaman ini.");
+  });
+  FB.reload = () => FB.api.get("/dashboard").then((d) => { FB.data = d; return d; });
+
+  function bootError(err) {
+    const main = document.querySelector(".main");
+    main.innerHTML = `<section class="card empty mt-lg">${FB.buddyHTML({ face: "worried", size: "sm" })}` +
+      `<b>Data belum bisa dimuat</b><p>${FB.esc(err.message)}</p>` +
+      `<button type="button" class="btn btn-primary" id="retry">Coba lagi</button></section>`;
+    main.querySelector("#retry").addEventListener("click", () => location.reload());
+  }
 
   // ---------------------------------------------------------------- Kerangka halaman aplikasi
   function themeToggle() {
@@ -267,7 +277,15 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const nav = document.body.dataset.nav;
-    if (nav) mountShell(nav);
+    if (nav) {
+      if (!FB.api.loggedIn()) {
+        FB.api.toLogin();
+      } else {
+        FB.reload()
+          .then(() => { mountShell(nav); markReady(); })
+          .catch((err) => { if (err.status !== 401) bootError(err); }); // 401: api.js sudah mengarahkan ke halaman masuk
+      }
+    }
     document.querySelectorAll("[data-theme-public]").forEach((el) => el.replaceWith(themeToggle()));
     document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = FB.icon(el.dataset.icon) + el.innerHTML; });
   });

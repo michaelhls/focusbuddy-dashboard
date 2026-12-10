@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/app.css">
   <script src="assets/js/buddy.js"></script>
-  <script src="assets/js/data.js"></script>
+  <script src="assets/js/api.js"></script>
   <script src="assets/js/app.js"></script>
 </head>
 <body>
@@ -91,7 +91,7 @@
   <script>
     document.getElementById("land-buddy").innerHTML = FB.buddyHTML({ face: "happy", text: "SIAP", badge: "ok", size: "lg" });
     // Sudah masuk? Tombol langsung ke dashboard.
-    if (FB.store.get("user")) {
+    if (FB.api.loggedIn()) {
       document.querySelectorAll(".go-app").forEach((a) => {
         a.href = "beranda.html";
         if (a.textContent.trim() === "Masuk") a.textContent = "Buka Dashboard";
