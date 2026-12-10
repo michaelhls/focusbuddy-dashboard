@@ -1,7 +1,7 @@
 # Backend FocusBuddy
 
 API untuk dashboard web (`web/`) dan pintu masuk data alat (ESP32 lewat MQTT atau HTTP).
-FastAPI + SQLite, tanpa Docker, tanpa Redis, dan bisa jalan tanpa internet.
+FastAPI + SQLite, tanpa Redis, dan bisa jalan tanpa internet. Cara paling mudah: Docker (lihat di bawah).
 
 ```
 backend/
@@ -9,7 +9,7 @@ backend/
   deps.py              dependency bersama: database, jam, pengguna yang masuk, kunci alat
   core/                pengaturan (FB_*), hash sandi + token, format galat, waktu, batas ukuran body
   db/                  tabel (models.py) dan koneksi SQLite async (engine.py)
-  schemas/             bentuk request/response (JSON camelCase, sama dengan web/assets/js/data.js)
+  schemas/             bentuk request/response (JSON camelCase, dipakai web/assets/js/pages/*.js)
   services/            logika: akun, sesi, ringkasan sesi, statistik Beranda, kondisi ruang
   routers/             endpoint /api/...
   iot/                 sambungan ke alat
@@ -18,12 +18,25 @@ backend/
     mqtt_bridge.py     langganan broker MQTT (nyala kalau FB_MQTT_ENABLED=true)
     live.py, hub.py    status alat di memori dan siaran WebSocket
   tests/               unit test + tes API (pytest)
+  Dockerfile           image backend (+ web/), dipakai docker-compose.yml di root repo
 ```
 
 Kelas, fitur, dan topik MQTT diimpor dari `focusbuddy/config.py`, tidak ditulis ulang.
 Karena itu backend **dijalankan dari root repo**.
 
-## Menjalankan (Windows)
+## Menjalankan dengan Docker (disarankan)
+
+Dari root repo:
+
+```bat
+docker compose up -d --build
+```
+
+Backend + dashboard web di http://localhost:8000/, broker Mosquitto di port 1883, dan MQTT sudah menyala.
+Tambah `--profile simulasi` untuk alat pura-pura. Detail lain (log, volume, Laragon) ada di README root.
+`backend/.env` ikut dibaca kalau ada, tapi pengaturan MQTT dan lokasi database ditetapkan di `docker-compose.yml`.
+
+## Menjalankan tanpa Docker (Windows)
 
 ```bat
 python -m venv .venv
@@ -42,7 +55,7 @@ Semua pengaturan ada di `backend/.env.example`. Yang penting:
 
 | Variabel | Isi |
 |---|---|
-| `FB_SECRET_KEY` | kunci token, minimal 32 karakter. Kosong saat development = acak tiap jalan (semua orang harus masuk lagi). Wajib di production. |
+| `FB_SECRET_KEY` | kunci token, minimal 32 karakter. Wajib di production. Kosong saat development = dibuat acak sekali dan disimpan di `FB_SECRET_KEY_FILE` (bawaan `backend/data/secret_key`), jadi restart tidak membuat semua orang harus masuk lagi. |
 | `FB_MQTT_ENABLED` | `true` untuk langganan broker (`FB_MQTT_HOST`, `FB_MQTT_PORT`) |
 | `FB_DEVICE_KEY` | kunci untuk `POST /api/iot/*`. Kosong = jalur HTTP alat mati. |
 | `FB_CORS_ORIGINS` | alamat web yang boleh memanggil API, pisahkan dengan koma |
@@ -74,10 +87,11 @@ Semua di bawah `/api`. Kecuali `health`, `auth`, dan `iot`, semua butuh header `
 | GET | `/sessions/active` | sesi yang sedang berjalan (bentuk `fb-active`) |
 | POST | `/sessions/{id}/pause`, `/resume`, `/end` | jeda, lanjut, akhiri. `end` menghitung ringkasan |
 | GET | `/sessions?method=&limit=&offset=&from=&to=` | riwayat (sesi selesai, terbaru dulu) |
+| GET | `/sessions/{id}/progress` | sesi sejauh ini: kejadian, HP diangkat, prediksi terakhir, sensor 5 menit terakhir |
 | GET | `/sessions/{id}` | ringkasan satu sesi (bentuk item `FB.data.sessions`) |
 | DELETE | `/sessions/{id}` | hapus dari riwayat, atau batalkan sesi yang berjalan |
 | GET | `/stats/summary?range=today\|week\|all`, `/stats/trend?days=7` | ringkasan Beranda, menit per hari |
-| GET | `/dashboard` | seluruh isi `FB.data` dalam satu panggilan |
+| GET | `/dashboard` | seluruh isi `FB.data` dalam satu panggilan, termasuk preferensi dan sesi yang belum selesai |
 | GET | `/live`, `/device` | kondisi alat sekarang, status perangkat + pesan yang ditolak |
 | WS | `/live/ws` | aliran data langsung (lihat di bawah) |
 | POST | `/iot/sensor`, `/iot/vision`, `/iot/prediction` | jalur HTTP untuk alat, header `X-Device-Key` |
@@ -134,21 +148,23 @@ Token dikirim sebagai pesan pertama (bukan di URL) supaya tidak tercatat di log 
 Token salah atau tidak dikirim dalam 10 detik: koneksi ditutup dengan kode 1008.
 `event` dan `session` hanya dikirim ke pemilik sesinya.
 
-## Menyambungkan `web/`
+## Dipakai `web/`
 
-Bentuk respons sengaja sama dengan data contoh di `web/assets/js/data.js`:
+`web/assets/js/api.js` memegang alamat API, token (`fb-token`), dan WebSocket. Tiap halaman aplikasi memuat
+`GET /api/dashboard` dulu (jadi `FB.data`), lalu:
 
-| Di web sekarang | Ganti dengan |
+| Halaman | Endpoint |
 |---|---|
-| `FB.data` | `GET /api/dashboard` |
-| `fb-user` (auth.js) | `POST /api/auth/login` atau `/register`, simpan `accessToken` |
-| `fb-prefs` | `GET/PATCH /api/users/me/preferences` |
-| `fb-active` | `POST /api/sessions`, `GET /api/sessions/active`, `/pause`, `/resume` |
-| `fb-history` + `summarize()` di sesi.js | `POST /api/sessions/{id}/end`, lalu `GET /api/sessions` |
-| `sensorAt()` dan `phoneEvents()` di sesi.js | WebSocket `/api/live/ws` |
+| masuk, daftar | `POST /api/auth/login`, `/register` |
+| mulai-sesi | `POST /api/sessions`, `PATCH /api/users/me/preferences` |
+| sesi | `GET /api/live`, `GET /api/sessions/{id}/progress`, WebSocket `/api/live/ws`, `/pause`, `/resume`, `/end` |
+| riwayat | `GET /api/sessions` (100 per halaman) |
+| riwayat-detail | `GET /api/sessions/{id}` |
+| akun | `PATCH /api/users/me/preferences` |
 
-Kalau web dibuka lewat Laragon (`http://localhost/...`), origin itu sudah diizinkan CORS.
-Kalau dibuka lewat backend (`http://localhost:8000/`), web dan API satu alamat.
+Alamat API: sama dengan alamat web kalau web dibuka dari backend (`http://localhost:8000/`).
+Kalau web dibuka dari folder repo lewat server lain (Laragon, `.../web/...`), API dicari di port 8000 host yang sama;
+origin `http://localhost` sudah diizinkan CORS. Alamat lain bisa diisi lewat localStorage `fb-api`.
 
 ## Belum ada
 
@@ -163,5 +179,7 @@ Server saat ini masih menjalankan `streamlit run app.py`; jangan hapus file Stre
 Untuk memakai backend ini di VPS, pemegang akses VPS perlu:
 
 1. Isi `backend/.env` dengan `FB_ENV=production` dan `FB_SECRET_KEY` acak (minimal 32 karakter).
-2. Jalankan `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` (satu worker) sebagai service.
-3. Arahkan nginx ke port itu, termasuk header `Upgrade`/`Connection` untuk WebSocket `/api/live/ws`.
+2. Jalankan `docker compose up -d --build` (atau `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`,
+   satu worker, sebagai service).
+3. Arahkan nginx ke port 8000, termasuk header `Upgrade`/`Connection` untuk WebSocket `/api/live/ws`.
+4. Jangan buka port 1883 ke internet: broker di `docker/mosquitto.conf` tidak memakai sandi.

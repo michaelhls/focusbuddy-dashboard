@@ -3,19 +3,22 @@
 Asisten meja belajar untuk pelajar, dengan maskot **Buddy**, untuk Final Project Stage 3 SIC Batch 8.
 
 - **Dashboard Streamlit** (`app.py`): dashboard lama yang saat ini ter-deploy. Sudah membaca data simulasi CSV dan MQTT asli.
-- **Dashboard web** (`web/`): HTML + CSS + JS biasa, tanpa build. Tampilan sesuai desain Figma tim, desktop dan HP, mode terang/gelap.
+- **Dashboard web** (`web/`): HTML + CSS + JS biasa, tanpa build. Tampilan sesuai desain Figma tim, desktop dan HP, mode terang/gelap. Datanya dari `backend/`.
+- **Backend** (`backend/`): FastAPI + SQLite. Akun, sesi, riwayat, dan data alat langsung dari MQTT. Jalan di Docker bersama broker Mosquitto.
 - **Jalur IoT** (Python): ESP32 kirim data lewat MQTT, inference service menebak tingkat distraksi lalu memerintah OLED, LED, dan buzzer.
 
-> **Backend sudah ada di `backend/`, tapi halaman web belum disambungkan.** Halaman web masih memakai data contoh (`web/assets/js/data.js`) dan menyimpan login, preferensi, dan riwayat sementara di `localStorage` browser. Sesi berjalan disimulasikan di `web/assets/js/pages/sesi.js`. Cara menyambungkannya ada di `backend/README.md`.
+> **Web wajib ditemani backend.** Tanpa backend yang jalan, halaman aplikasi menampilkan pesan cara menyalakannya. Data contoh dan simulasi lama sudah dihapus.
 
 ```
 app.py                        dashboard Streamlit yang ter-deploy (streamlit run app.py)
 .streamlit/config.toml        tema Streamlit: warna, font lokal (static/fonts/)
 focusbuddy/theme.py, ui.py    CSS dan potongan HTML untuk dashboard Streamlit
 focusbuddy/mascot.py          maskot Buddy untuk dashboard Streamlit
-web/                          dashboard web baru (buka web/index.html)
+docker-compose.yml            backend + broker Mosquitto (+ alat pura-pura dengan --profile simulasi)
+docker/mosquitto.conf         listener broker untuk ESP32
+web/                          dashboard web baru (dibuka lewat backend: http://localhost:8000/)
   index.html                  landing
-  masuk.html, daftar.html     masuk & daftar (validasi di browser saja)
+  masuk.html, daftar.html     masuk & daftar (POST /api/auth/...)
   beranda.html                ringkasan belajar, wawasan lingkungan, tren 7 hari
   mulai-sesi.html             pilih Pomodoro (25/5, 50/10, 15/3) atau Fokus Bebas
   sesi.html                   sesi berjalan: kamera, distraksi, sensor, rekomendasi ruang, kejadian
@@ -25,7 +28,7 @@ web/                          dashboard web baru (buka web/index.html)
   assets/css/app.css          token warna (terang & gelap) dan semua komponen
   assets/js/app.js            tema, sidebar + bottom nav, ikon, helper grafik
   assets/js/buddy.js          maskot Buddy (wajah piksel sama dengan OLED di alat)
-  assets/js/data.js           data contoh, ganti dengan API saat backend siap
+  assets/js/api.js            sambungan ke backend: alamat API, token, fetch, WebSocket
   assets/js/pages/*.js        logika per halaman
 focusbuddy/config.py          kelas, daftar fitur, topik MQTT (satu sumber untuk semua)
 focusbuddy/sources.py         MqttSource & SimulationSource (bisa dipakai ulang untuk backend)
@@ -41,14 +44,27 @@ tools/make_demo_csv.py        buat CSV contoh sintetis (hanya untuk coba)
 backend/                      API FastAPI + SQLite untuk web/ dan data alat (lihat backend/README.md)
 ```
 
-## Menjalankan dashboard web
+## Menjalankan dashboard web (Docker)
 
-Lewat Laragon: buka `http://localhost/focusbuddy-dashboard/web/`. Bisa juga klik dua kali `web/index.html`.
-Tidak perlu internet: font dan semua skrip disimpan lokal.
+Butuh Docker Desktop. Dari folder repo:
 
-Untuk menyambungkan ke alat nanti, browser tidak bisa membaca MQTT di port 1883 langsung. Pilihannya:
-1. nyalakan listener WebSocket di Mosquitto lalu subscribe dari `web/` pakai `mqtt.js`, atau
-2. pakai `backend/` (FastAPI): backend ini subscribe MQTT lalu meneruskan data ke web lewat API dan WebSocket, sekaligus menyimpan akun dan riwayat sesi. Lihat `backend/README.md`.
+```bat
+docker compose up -d --build
+```
+
+Lalu buka http://localhost:8000/ dan daftar akun. Yang jalan:
+
+| Container | Port | Isi |
+|---|---|---|
+| `backend` | 8000 | API (`/api`, dokumentasi di `/docs`) sekaligus menyajikan `web/` |
+| `mosquitto` | 1883 | broker MQTT untuk ESP32 dan inference service |
+
+- Belum punya alat? `docker compose --profile simulasi up -d` menambah container yang pura-pura jadi ESP32 (`tools/mqtt_fake_publisher.py`).
+- Edit di `web/` langsung terlihat setelah muat ulang browser. Edit di `backend/` perlu `docker compose up -d --build`.
+- Akun dan riwayat tersimpan di volume `backend-data`, jadi tetap ada setelah `docker compose down`.
+- Log: `docker compose logs -f backend`. Matikan: `docker compose down`.
+- Lewat Laragon (`http://localhost/focusbuddy-dashboard/web/`) juga bisa, asal container backend jalan: web otomatis memanggil API di port 8000.
+- Tidak perlu internet: font dan semua skrip disimpan lokal.
 
 ## Menjalankan dashboard Streamlit & jalur IoT (Windows)
 
@@ -88,7 +104,9 @@ Format CSV dataset (satu baris = satu window 10 detik):
 ## Mode Alat (MQTT)
 
 ### 1. Broker
-Pasang Mosquitto (mosquitto.org/download). **Mosquitto 2.x defaultnya hanya menerima koneksi dari laptop itu sendiri**, jadi ESP32 tidak bisa masuk. Buat file `mosquitto.conf`:
+**Pakai Docker:** `docker compose up -d` sudah menyalakan Mosquitto di port 1883 dengan pengaturan di bawah. Lewati langkah ini.
+
+Tanpa Docker: pasang Mosquitto (mosquitto.org/download). **Mosquitto 2.x defaultnya hanya menerima koneksi dari laptop itu sendiri**, jadi ESP32 tidak bisa masuk. Buat file `mosquitto.conf`:
 
 ```
 listener 1883 0.0.0.0
@@ -106,7 +124,7 @@ python services\inference_service.py
 Service ini jalan terpisah dari dashboard. Jadi OLED/LED/buzzer tetap bereaksi walaupun dashboard ditutup.
 
 ### 3. Dashboard
-Jalankan `backend/` dengan `FB_MQTT_ENABLED=true` (lihat `backend/README.md`). Data alat lalu terlihat di `GET /api/live` dan WebSocket `/api/live/ws`. Halaman `web/` belum memakainya.
+Dengan Docker, backend sudah berlangganan broker. Buka http://localhost:8000/sesi.html: kamera, sensor, dan tingkat distraksi tampil langsung. Data tersimpan ke Riwayat selama ada sesi yang dimulai dari halaman Mulai Sesi.
 
 ### Tes sebelum alat siap
 ```bat
