@@ -1,0 +1,87 @@
+"""Label kondisi ruang dan rekomendasi ruang.
+
+Aturannya sama dengan web/assets/js/pages/sesi.js (rekomendasi) dan riwayat-detail.js (label),
+supaya teks di web dan backend tidak berbeda.
+"""
+
+from __future__ import annotations
+
+from typing import TypedDict
+
+from ..core.settings import RoomTarget
+
+
+class Rec(TypedDict):
+    kind: str  # temperature | humidity | light
+    title: str
+    advice: str
+
+
+def fmt_num(value: float, digits: int = 1) -> str:
+    """Angka gaya Indonesia (koma desimal), sama dengan FB.num di web."""
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+def light_label(light: float) -> str:
+    if light > 900:
+        return "Terang sekali"
+    if light > 500:
+        return "Terang"
+    return "Redup"
+
+
+def temp_label(temp: float) -> str:
+    if temp > 27:
+        return "Hangat"
+    if temp >= 24:
+        return "Nyaman"
+    return "Sejuk"
+
+
+def recommendations(
+    *, temperature: float | None, humidity: float | None, light: float | None, target: RoomTarget
+) -> list[Rec]:
+    out: list[Rec] = []
+    if temperature is not None and temperature > target.temp_max:
+        out.append(
+            Rec(
+                kind="temperature",
+                title=f"Suhu {fmt_num(temperature)} °C · Target analisis ~{fmt_num(target.temp_ideal, 0)} °C",
+                advice="Turunkan suhu AC atau nyalakan kipas agar ruang lebih sejuk.",
+            )
+        )
+    if humidity is not None and (humidity > target.hum_max or humidity < target.hum_min):
+        band = f"{fmt_num(target.hum_min, 0)}–{fmt_num(target.hum_max, 0)}"  # noqa: RUF001  tanda pisah sama dengan web
+        out.append(
+            Rec(
+                kind="humidity",
+                title=f"Kelembapan {fmt_num(humidity, 0)}% · Target {band}%",
+                advice=(
+                    "Buka ventilasi atau jendela supaya kamar tidak pengap."
+                    if humidity > target.hum_max
+                    else "Udara terlalu kering. Taruh segelas air atau matikan AC sebentar."
+                ),
+            )
+        )
+    if light is not None and light > target.light_max:
+        out.append(
+            Rec(
+                kind="light",
+                title=f"Cahaya {fmt_num(light, 0)} · Target analisis redup",
+                advice="Redupkan lampu utama agar sesuai pola fokus terbaikmu.",
+            )
+        )
+    return out
+
+
+def env_status(recs: list[Rec]) -> str:
+    return "Perlu diatur" if recs else "Nyaman"
+
+
+def report_text(recs: list[Rec]) -> str:
+    """Laporan lingkungan satu sesi, sama dengan summarize() di sesi.js."""
+    if not recs:
+        return "Kondisi ruang sudah sesuai pola fokus terbaikmu. Pertahankan."
+    parts = [r["title"].split(" · ")[0] for r in recs]
+    parts = [p[0].lower() + p[1:] for p in parts]
+    return f"Selama sesi, {', '.join(parts)} belum sesuai target. {recs[0]['advice']}"
