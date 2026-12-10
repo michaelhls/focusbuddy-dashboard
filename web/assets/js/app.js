@@ -185,11 +185,15 @@
   // ---------------------------------------------------------------- Muat data dari backend
   let markReady;
   FB.ready = new Promise((resolve) => { markReady = resolve; });
-  /** Jalankan render halaman setelah FB.data siap. */
-  FB.onReady = (fn) => FB.ready.then(fn).catch((err) => {
-    console.error(err);
-    FB.toast("Sebagian halaman gagal ditampilkan. Muat ulang halaman ini.");
-  });
+  /** Jalankan render halaman setelah FB.data siap. Dipanggil script halaman di akhir <body>,
+   *  jadi sekalian memasang kerangka sebelum browser sempat menggambar halaman tanpa sidebar. */
+  FB.onReady = (fn) => {
+    ensureShell();
+    return FB.ready.then(fn).catch((err) => {
+      console.error(err);
+      FB.toast("Sebagian halaman gagal ditampilkan. Muat ulang halaman ini.");
+    });
+  };
   FB.reload = () => FB.api.get("/dashboard").then((d) => { FB.data = d; return d; });
 
   function bootError(err) {
@@ -198,6 +202,37 @@
       `<b>Data belum bisa dimuat</b><p>${FB.esc(err.message)}</p>` +
       `<button type="button" class="btn btn-primary" id="retry">Coba lagi</button></section>`;
     main.querySelector("#retry").addEventListener("click", () => location.reload());
+  }
+
+  // ---------------------------------------------------------------- Pindah halaman lebih cepat
+  // Tahan gambar pertama sampai seluruh HTML terbaca, termasuk script halaman yang memasang sidebar (lewat FB.onReady).
+  // Tanpa ini browser sempat menggambar halaman kosong tanpa sidebar saat pindah halaman (Chrome/Edge 124+).
+  // Hanya bisa dipasang selagi <body> belum ada, yaitu saat app.js jalan di <head>.
+  if (!document.body && "blocking" in HTMLLinkElement.prototype) {
+    const hold = document.createElement("link");
+    hold.rel = "expect";
+    hold.href = "#fb-end"; // <i id="fb-end"> di akhir setiap HTML, setelah script halaman
+    hold.setAttribute("blocking", "render");
+    document.head.appendChild(hold);
+  }
+  // Chrome/Edge menyiapkan halaman tujuan saat kursor diarahkan ke link (prerender), jadi kliknya terasa instan.
+  // sesi.html hanya di-prefetch: kalau di-prerender, halamannya membuka WebSocket di latar belakang.
+  if (HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) {
+    const rules = document.createElement("script");
+    rules.type = "speculationrules";
+    rules.textContent = JSON.stringify({
+      prerender: [{
+        where: { and: [{ selector_matches: "a[href$='.html'], a[href*='.html?']" }, { not: { selector_matches: "a[href='sesi.html']" } }] },
+        eagerness: "moderate",
+      }],
+      prefetch: [{ where: { selector_matches: "a[href='sesi.html']" }, eagerness: "moderate" }],
+    });
+    document.head.appendChild(rules);
+  }
+  // Halaman yang disiapkan lalu baru dibuka lama kemudian: datanya sudah basi, muat ulang.
+  if (document.prerendering) {
+    const preparedAt = Date.now();
+    document.addEventListener("prerenderingchange", () => { if (Date.now() - preparedAt > 30000) location.reload(); }, { once: true });
   }
 
   // ---------------------------------------------------------------- Kerangka halaman aplikasi
@@ -228,10 +263,9 @@
     return wrap;
   }
 
+  // Kerangka dipasang langsung saat halaman dibuka (tanpa menunggu data), supaya pindah halaman tidak berkedip.
+  // Bagian yang butuh data (kartu alat, tujuan tombol Sesi di HP) diisi fillShell() setelah GET /api/dashboard.
   function mountShell(active) {
-    const user = FB.user();
-    const dev = FB.data.device;
-    const running = !!FB.active();
     const items = [
       ["beranda", "beranda.html", "home", "Beranda"],
       ["mulai", "mulai-sesi.html", "play", "Mulai sesi"],
@@ -245,18 +279,16 @@
       `<a class="brand" href="beranda.html"><span class="brand-logo"><img src="assets/img/buddy-logo.svg" alt=""></span><span class="brand-name">FocusBuddy</span></a>` +
       `<nav class="nav" aria-label="Menu utama">${items.map(([key, href, ic, label]) =>
         `<a href="${href}" class="${key === active ? "active" : ""}"${key === active ? ' aria-current="page"' : ""}>${FB.icon(ic)}${label}</a>`).join("")}</nav>` +
-      `<div class="device-card"><i class="dot ${dev.online ? "low" : "high"}" title="${dev.online ? "Alat terhubung" : "Alat terputus"}"></i>` +
-      `<b>${FB.esc(dev.name)}</b><br>${FB.esc(user.name)} · ${FB.esc(user.role || "Pelajar")}</div>`;
+      `<div class="device-card"><i class="dot gray"></i><b data-shell="device">&nbsp;</b><br><span data-shell="user">&nbsp;</span></div>`;
     const app = document.querySelector(".app");
     app.prepend(side);
 
-    const sesiHref = running ? "sesi.html" : "mulai-sesi.html";
     const bottom = document.createElement("nav");
     bottom.className = "bottom-nav";
     bottom.setAttribute("aria-label", "Menu utama");
     const mob = active === "mulai" || active === "sesi" ? "sesi" : active;
-    bottom.innerHTML = [["beranda", "beranda.html", "Beranda"], ["sesi", sesiHref, "Sesi"], ["riwayat", "riwayat.html", "Riwayat"]]
-      .map(([key, href, label]) => `<a href="${href}" class="${key === mob ? "active" : ""}">${label}</a>`).join("");
+    bottom.innerHTML = [["beranda", "beranda.html", "Beranda"], ["sesi", "mulai-sesi.html", "Sesi"], ["riwayat", "riwayat.html", "Riwayat"]]
+      .map(([key, href, label]) => `<a href="${href}" data-key="${key}" class="${key === mob ? "active" : ""}">${label}</a>`).join("");
     document.body.appendChild(bottom);
 
     const actions = document.querySelector(".page-head .head-actions");
@@ -275,15 +307,43 @@
     }
   }
 
+  let shellMounted = false;
+  function ensureShell() {
+    const nav = document.body && document.body.dataset.nav;
+    if (shellMounted || !nav || !FB.api.loggedIn() || !document.querySelector(".app")) return;
+    shellMounted = true;
+    mountShell(nav);
+  }
+
+  function fillShell() {
+    const user = FB.user();
+    const dev = FB.data.device;
+    const dot = document.querySelector(".device-card .dot");
+    if (dot) {
+      dot.className = `dot ${dev.online ? "low" : "high"}`;
+      dot.title = dev.online ? "Alat terhubung" : "Alat terputus";
+      document.querySelector('[data-shell="device"]').textContent = dev.name;
+      document.querySelector('[data-shell="user"]').textContent = `${user.name} · ${user.role || "Pelajar"}`;
+    }
+    const sesi = document.querySelector('.bottom-nav [data-key="sesi"]');
+    if (sesi) sesi.href = FB.active() ? "sesi.html" : "mulai-sesi.html";
+  }
+
+  // Isi halaman ditampilkan (fade singkat, lihat app.css) setelah script halaman selesai menggambar.
+  const showMain = () => document.body.classList.add("ready");
+
   document.addEventListener("DOMContentLoaded", () => {
     const nav = document.body.dataset.nav;
     if (nav) {
       if (!FB.api.loggedIn()) {
         FB.api.toLogin();
       } else {
+        ensureShell();
+        setTimeout(showMain, 4000); // jaga-jaga kalau server lambat sekali: tampilkan yang sudah ada
         FB.reload()
-          .then(() => { mountShell(nav); markReady(); })
-          .catch((err) => { if (err.status !== 401) bootError(err); }); // 401: api.js sudah mengarahkan ke halaman masuk
+          .then(() => { fillShell(); markReady(); return FB.ready; }) // FB.ready selesai setelah semua FB.onReady halaman
+          .catch((err) => { if (err.status !== 401) bootError(err); }) // 401: api.js sudah mengarahkan ke halaman masuk
+          .finally(showMain);
       }
     }
     document.querySelectorAll("[data-theme-public]").forEach((el) => el.replaceWith(themeToggle()));

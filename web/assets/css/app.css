@@ -115,6 +115,16 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
 .device-card .dot { position: absolute; right: 16px; top: 18px; }
 
 .main { padding: 18px 24px 48px; min-width: 0; }
+/* Isi halaman aplikasi muncul setelah datanya siap (app.js menambah .ready), supaya tidak tampak kotak kosong yang tiba-tiba terisi. */
+body[data-nav] .main > :not(.page-head) { transition: opacity .15s ease; }
+body[data-nav]:not(.ready) .main > :not(.page-head) { opacity: 0; }
+
+/* Pindah halaman tanpa kedip: crossfade singkat antarhalaman (Chrome/Edge 126+; browser lain pindah biasa).
+   Sidebar sengaja tidak diberi view-transition-name: pikselnya sama di kedua halaman, jadi tetap terlihat diam. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .page-head .t { display: flex; align-items: center; gap: 14px; }
 .page-head h1 { font-size: 1.65rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
@@ -614,4 +624,5 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
