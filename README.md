@@ -1,48 +1,66 @@
-# FocusBuddy AI: dashboard Streamlit
+# FocusBuddy AI
 
-Dashboard sesi belajar untuk pelajar, dengan maskot **Buddy**, untuk Final Project Stage 3 SIC Batch 8. Bisa dipakai sekarang dengan **mode simulasi** (putar ulang CSV), lalu pindah ke **mode Alat** (MQTT langsung dari ESP32) begitu ESP32 siap. Tampilan tidak perlu diubah.
+Asisten meja belajar untuk pelajar, dengan maskot **Buddy**, untuk Final Project Stage 3 SIC Batch 8.
 
-- **Mode terang (biru muda-putih) dan gelap (biru malam)**: klik menu ⋮ di kanan atas, pilih **Light** atau **Dark** (atau **System** untuk ikut setting perangkat).
-- **Mobile friendly**: di laptop tampil sebagai dashboard lebar; di HP panel otomatis menyusun ke bawah dan sidebar jadi menu lipat. Buka dari HP lewat Network URL yang muncul saat `streamlit run` (HP dan laptop di WiFi yang sama).
+- **Dashboard web** (`web/`): HTML + CSS + JS biasa, tanpa build. Tampilan sesuai desain Figma tim, desktop dan HP, mode terang/gelap.
+- **Jalur IoT** (Python): ESP32 kirim data lewat MQTT, inference service menebak tingkat distraksi lalu memerintah OLED, LED, dan buzzer.
+
+> **Backend dashboard belum ada.** Halaman web memakai data contoh (`web/assets/js/data.js`) dan menyimpan login, preferensi, dan riwayat sementara di `localStorage` browser. Sesi berjalan disimulasikan di `web/assets/js/pages/sesi.js`.
 
 ```
-app.py                        dashboard (streamlit run app.py)
-DESIGN.md                     arah desain (Taste Skill), maskot Buddy, warna, gerak, bahasa
-.streamlit/config.toml        tema: warna, font lokal, palet grafik
-focusbuddy/config.py          kelas, warna, daftar fitur, topik MQTT (satu sumber untuk semua)
-focusbuddy/sources.py         sumber data: SimulationSource & MqttSource
+web/                          dashboard web (buka web/index.html)
+  index.html                  landing
+  masuk.html, daftar.html     masuk & daftar (validasi di browser saja)
+  beranda.html                ringkasan belajar, wawasan lingkungan, tren 7 hari
+  mulai-sesi.html             pilih Pomodoro (25/5, 50/10, 15/3) atau Fokus Bebas
+  sesi.html                   sesi berjalan: kamera, distraksi, sensor, rekomendasi ruang, kejadian
+  riwayat.html                daftar sesi per hari
+  riwayat-detail.html?id=..   ringkasan satu sesi
+  akun.html                   profil, perangkat, preferensi
+  assets/css/app.css          token warna (terang & gelap) dan semua komponen
+  assets/js/app.js            tema, sidebar + bottom nav, ikon, helper grafik
+  assets/js/buddy.js          maskot Buddy (wajah piksel sama dengan OLED di alat)
+  assets/js/data.js           data contoh, ganti dengan API saat backend siap
+  assets/js/pages/*.js        logika per halaman
+focusbuddy/config.py          kelas, daftar fitur, topik MQTT (satu sumber untuk semua)
+focusbuddy/sources.py         MqttSource & SimulationSource (bisa dipakai ulang untuk backend)
 focusbuddy/features.py        hitung fitur per window (dipakai rekam dataset DAN inference)
 focusbuddy/model.py           muat model scikit-learn
-focusbuddy/pixel.py           wajah buddy + angka pixel (OLED & dashboard)
-focusbuddy/mascot.py          maskot Buddy (modul OLED jadi karakter)
-focusbuddy/theme.py           token warna, kartu, hero per mood, semua animasi CSS
-focusbuddy/ui.py              potongan HTML kecil (judul hero, angka, diagram alur data, kejadian)
+focusbuddy/pixel.py           wajah buddy + angka pixel untuk OLED
 services/inference_service.py MQTT -> fitur -> model -> prediksi + perintah aktuator
 tools/record_dataset.py       rekam dataset berlabel dari MQTT
 tools/train_example.py        contoh training + format file model
 tools/mqtt_fake_publisher.py  pura-pura jadi ESP32, untuk tes mode Alat
 tools/export_oled_bitmaps.py  ekspor wajah ke firmware/faces_oled.h
-tools/make_demo_csv.py        buat CSV contoh sintetis (hanya untuk coba tampilan)
+tools/make_demo_csv.py        buat CSV contoh sintetis (hanya untuk coba)
 ```
 
-## Menjalankan (Windows)
+## Menjalankan dashboard web
+
+Lewat Laragon: buka `http://localhost/focusbuddy-dashboard/web/`. Bisa juga klik dua kali `web/index.html`.
+Tidak perlu internet: font dan semua skrip disimpan lokal.
+
+Untuk menyambungkan ke alat nanti, browser tidak bisa membaca MQTT di port 1883 langsung. Pilihannya:
+1. nyalakan listener WebSocket di Mosquitto lalu subscribe dari `web/` pakai `mqtt.js`, atau
+2. buat backend kecil (mis. FastAPI) yang subscribe MQTT memakai `focusbuddy/sources.py`, lalu meneruskan data ke web lewat API/WebSocket. Login dan riwayat sesi juga butuh backend ini.
+
+## Menjalankan jalur IoT (Windows)
 
 ```bat
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-streamlit run app.py
 ```
 
-Butuh Python 3.10+ dan Streamlit 1.68+ (dashboard memakai `st.echarts_chart`, `st.grid`, `st.html`, dan tema dual).
+Butuh Python 3.10+.
 
-## Mode simulasi
+## Data rekaman
 
-Tanpa upload apa pun, dashboard memutar `data/demo_synthetic_dev_only.csv`.
+`data/demo_synthetic_dev_only.csv` dipakai `tools/train_example.py` untuk model contoh.
 
-> **Data contoh ini buatan (sintetis).** Hanya untuk mencoba tampilan. Jangan dipakai untuk training, laporan, atau video. Guideline SIC mewajibkan dataset asli dari sensor.
+> **Data contoh ini buatan (sintetis).** Hanya untuk mencoba alur. Jangan dipakai untuk training, laporan, atau video. Guideline SIC mewajibkan dataset asli dari sensor.
 
-Begitu dataset asli ada, upload CSV-nya di sidebar. Kolom wajib (satu baris = satu window 10 detik):
+Format CSV dataset (satu baris = satu window 10 detik):
 
 | Kolom | Isi |
 |---|---|
@@ -57,10 +75,6 @@ Begitu dataset asli ada, upload CSV-nya di sidebar. Kolom wajib (satu baris = sa
 | `light_mean`, `light_std` | LDR (ADC mentah) |
 | `temperature`, `humidity` | DHT |
 | `label` | `LOW`, `MODERATE`, atau `HIGH` |
-
-Kalau `models/classifier.joblib` ada, warna timeline berasal dari **prediksi model** (label rekaman tetap terlihat di tooltip). Kalau belum ada, dashboard memakai label rekaman dan menuliskannya di layar.
-
-Mode simulasi juga memenuhi poin guideline "dashboard bisa berjalan tanpa MQTT".
 
 ## Mode Alat (MQTT)
 
@@ -83,7 +97,7 @@ python services\inference_service.py
 Service ini jalan terpisah dari dashboard. Jadi OLED/LED/buzzer tetap bereaksi walaupun dashboard ditutup.
 
 ### 3. Dashboard
-Pilih **Alat** di sidebar.
+Belum tersambung. Lihat "Menjalankan dashboard web" untuk cara menyambungkannya nanti.
 
 ### Tes sebelum alat siap
 ```bat
@@ -124,13 +138,13 @@ ESP32 cukup menuruti pesan ini: gambar wajah sesuai `face`, nyalakan LED sesuai 
 
 ## Untuk tim hardware: wajah OLED
 
-`firmware/faces_oled.h` berisi 5 wajah (`happy`, `glance`, `worried`, `done`, `idle`) berukuran 128×44, siap untuk `display.drawBitmap()`. Contoh pemakaian ada di `tools/export_oled_bitmaps.py`. Gambar wajahnya ada di `focusbuddy/pixel.py`, jadi kalau diubah di sana, dashboard dan OLED tetap sama.
+`firmware/faces_oled.h` berisi 5 wajah (`happy`, `glance`, `worried`, `done`, `idle`) berukuran 128×44, siap untuk `display.drawBitmap()`. Contoh pemakaian ada di `tools/export_oled_bitmaps.py`. Gambar wajahnya ada di `focusbuddy/pixel.py`. Dashboard web memakai salinan wajah yang sama di `web/assets/js/buddy.js`, jadi kalau wajah diubah, ubah di kedua file supaya OLED dan dashboard tetap sama.
 
 | Prediksi | Wajah OLED | LED | Warna dashboard (terang / gelap) |
 |---|---|---|---|
-| LOW | `happy` | hijau | `#0A8F7A` / `#14A38A` |
-| MODERATE | `glance` (melirik) | kuning | `#C98F00` / `#C99410` |
-| HIGH | `worried` | merah | `#D2393B` / `#D9434F` |
+| LOW | `happy` | hijau | `#12976F` / `#1BB287` |
+| MODERATE | `glance` (melirik) | kuning | `#DB9A12` / `#E2A72A` |
+| HIGH | `worried` | merah | `#E0413F` / `#EA5755` |
 | sesi selesai | `done` | – | – |
 | belum ada sesi | `idle` | – | – |
 
@@ -149,27 +163,3 @@ Target: 6 sesi per kelas × 3 menit ≈ 320 window. Acak urutan kelas dan jam re
 python tools\train_example.py data\dataset.csv
 ```
 Script ini membagi train/test **per sesi**, mencetak accuracy, precision, recall, F1, dan confusion matrix, lalu menyimpan `models/classifier.joblib` dalam format yang dibaca dashboard dan inference service.
-
-## Isi dashboard
-
-| Bagian | Isi |
-|---|---|
-| Sidebar | Logo Buddy dengan tulisan FocusBuddy, sumber data (Simulasi atau Alat), pengaturan pemutaran |
-| Bar atas | Status data dengan titik bercincin, jam pembaruan, tombol **Jeda**, tombol **Tema**, rentang grafik |
-| Hero | Buddy (layarnya = OLED alat: wajah + sisa waktu), judul sesuai tingkat distraksi, chip waktu berjalan, sisa, streak fokus, kamera, dan tempat HP, ring progres sesi. Rona hero ikut warna tingkat |
-| KPI | Distraksi, keyakinan, HP terlihat, HP diangkat. Tiap angka punya pembanding (rata-rata sesi) dan grafik kecil |
-| Tebakan Buddy | Gauge skor 1 sampai 3 + batang keyakinan tiap tingkat |
-| Perjalanan sesi | Batang per 10 detik, tinggi dan warna sesuai tingkat (grafik historis wajib guideline) |
-| Alur data | Diagram kamera dan sensor, broker MQTT, model, OLED/LED dan dashboard. Titik bergerak di garis = data mengalir. Di bawahnya: kapan tiap perangkat terakhir kirim data |
-| Sensor | Cahaya, suhu, kelembapan, gerakan: nilai terakhir, rata-rata rentang yang dipilih, grafik |
-| Keyakinan Buddy per 10 detik | Area bertumpuk keyakinan 3 tingkat |
-| Kejadian sesi | Sesi mulai, dijeda, selesai, HP diangkat atau kembali, distraksi naik atau turun |
-
-## Arah desain
-
-Detail lengkap ada di `DESIGN.md`. Ringkasnya:
-
-- Dirombak dengan **Taste Skill**: halaman jenis tech, warna milik tim (biru muda-putih, gelap: biru malam), huruf Sora + Figtree, kartu bergaris tipis tanpa bayangan, hero berlatar gradasi langit.
-- Gerak lebih banyak tapi tiap gerak punya alasan: judul hero naik kata per kata saat mood berganti, angka menggulung saat berubah, batang keyakinan tumbuh, denyut data di diagram Alur data, titik status bercincin, Buddy melayang dan bergerak sesuai mood. Semua berhenti saat **Jeda** dan diam untuk setelan "kurangi gerakan".
-- Teks ditulis ulang dengan **bahasa-skills**: santai, satu sapaan (*kamu*), satu istilah per konsep, galat menyebut cara memperbaiki, dan tidak menilai orangnya.
-- Warna tingkat = warna LED di alat: hijau toska (rendah), kuning (sedang), merah (tinggi). Lolos validator buta warna dan selalu disertai teks.
