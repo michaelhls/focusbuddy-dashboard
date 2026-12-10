@@ -8,9 +8,9 @@
 
   $("#art-buddy").innerHTML = FB.buddyHTML({ face: "happy", text: page === "masuk" ? "HALO" : "BARU", size: "lg", badge: "ok" });
   $(".auth-feats").innerHTML = [
-    ["video", "Kamera Lokal", "Deteksi HP & buku tanpa simpan foto."],
-    ["thermo", "Sensor Ruang", "Pantau suhu, cahaya & kelembapan."],
-    ["sparkles", "Rekomendasi Ruangan", "Rekomendasi ruangan agar belajar lebih nyaman."],
+    ["video", "Kamera di meja", "Mengenali HP dan buku. Gambarnya tidak disimpan."],
+    ["thermo", "Sensor ruang", "Mencatat suhu, kelembapan, dan cahaya."],
+    ["sparkles", "Rekomendasi ruang", "Memberi tahu kalau ruang terlalu panas, lembap, atau terang."],
   ].map(([ic, b, s]) => `<div><span class="ic-box">${FB.icon(ic)}</span><b>${b}</b><small>${s}</small></div>`).join("");
   $("#google").insertAdjacentHTML("afterbegin", FB.google);
 
@@ -20,7 +20,7 @@
     draw();
     btn.addEventListener("click", () => {
       input.type = input.type === "password" ? "text" : "password";
-      btn.setAttribute("aria-label", input.type === "password" ? "Tampilkan sandi" : "Sembunyikan sandi");
+      btn.setAttribute("aria-label", input.type === "password" ? "Tampilkan kata sandi" : "Sembunyikan kata sandi");
       draw();
     });
   });
@@ -87,12 +87,12 @@
   });
 
   $("#google").addEventListener("click", () => {
-    FB.toast("Masuk dengan Google belum tersedia. Pakai email dan sandi dulu, ya.");
+    FB.toast("Masuk dengan Google belum tersedia. Pakai email dan kata sandi dulu, ya.");
   });
 
   const forgot = $("#forgot");
   if (forgot) forgot.addEventListener("click", (ev) => {
     ev.preventDefault();
-    FB.toast("Reset sandi lewat email belum tersedia. Hubungi admin tim untuk mengganti sandimu.");
+    FB.toast("Atur ulang kata sandi belum tersedia di versi ini.");
   });
 })();

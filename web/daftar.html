@@ -21,7 +21,7 @@
     <div class="auth">
       <section class="auth-art">
         <h1>Buat akun FocusBuddy</h1>
-        <p>Simpan progres fokus, pengaturan kamera lokal, dan bagikan laporan kondisi ruang belajar ke Pemantau secara otomatis.</p>
+        <p>Riwayat sesi dan preferensi belajarmu tersimpan di akun ini.</p>
         <div id="art-buddy"></div>
         <div class="auth-feats"></div>
       </section>
@@ -35,32 +35,32 @@
           <div class="field" data-f="name">
             <label for="name">Nama lengkap</label>
             <div class="input"><span data-icon="user"></span><input id="name" autocomplete="name" placeholder="Contoh: Zahra Aulia" required></div>
-            <p class="err">Isi nama lengkapmu dulu.</p>
+            <p class="err">Isi nama lengkapmu, minimal 2 huruf.</p>
           </div>
           <div class="field" data-f="email">
             <label for="email">Email</label>
             <div class="input"><span data-icon="mail"></span><input id="email" type="email" autocomplete="email" placeholder="nama@gmail.com" required></div>
-            <p class="err">Masukkan email yang valid, contoh: nama@gmail.com</p>
+            <p class="err">Format email belum benar. Contoh: nama@gmail.com</p>
           </div>
           <div class="grid g-2" style="gap:12px">
             <div class="field" data-f="password">
               <label for="password">Kata sandi</label>
               <div class="input"><span data-icon="lock"></span><input id="password" type="password" autocomplete="new-password" placeholder="Min. 8 karakter" required>
-                <button type="button" class="eye" aria-label="Tampilkan sandi"></button></div>
+                <button type="button" class="eye" aria-label="Tampilkan kata sandi"></button></div>
               <p class="err">Kata sandi minimal 8 karakter.</p>
             </div>
             <div class="field" data-f="confirm">
-              <label for="confirm">Konfirmasi</label>
-              <div class="input"><span data-icon="undo"></span><input id="confirm" type="password" autocomplete="new-password" placeholder="Ulangi sandi" required>
-                <button type="button" class="eye" aria-label="Tampilkan sandi"></button></div>
-              <p class="err">Sandi belum sama. Ketik ulang sandi yang sama.</p>
+              <label for="confirm">Ulangi kata sandi</label>
+              <div class="input"><span data-icon="undo"></span><input id="confirm" type="password" autocomplete="new-password" placeholder="Ketik sekali lagi" required>
+                <button type="button" class="eye" aria-label="Tampilkan kata sandi"></button></div>
+              <p class="err">Kedua kata sandi belum sama. Ketik ulang yang sama persis.</p>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Buat Akun Sekarang <span data-icon="next"></span></button>
+          <button type="submit" class="btn btn-primary btn-block">Buat akun <span data-icon="next"></span></button>
           <div class="or">atau daftar dengan</div>
           <button type="button" class="btn btn-google btn-block" id="google">Daftar dengan Google</button>
         </form>
-        <p class="card-sub mobile-only" style="text-align:center;font-size:.8rem;margin-top:18px">Data sesi &amp; pengaturan kamera tersimpan aman di perangkat.</p>
+        <p class="card-sub mobile-only" style="text-align:center;font-size:.8rem;margin-top:18px">Gambar kamera tidak pernah disimpan. Yang tersimpan hanya angka sensor dan hasil deteksi.</p>
       </section>
     </div>
   </div>
