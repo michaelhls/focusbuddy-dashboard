@@ -68,7 +68,11 @@ class Ingestor:
         ts = now.timestamp()
         if isinstance(msg, VisionMessage):
             self.live.apply_vision(msg, ts)
-            self.hub.publish("vision", {"label": msg.label, "phoneVisible": self.live.phone_visible(ts)}, at=now)
+            self.hub.publish(
+                "vision",
+                {"label": msg.label, "scores": dict(msg.scores), "phoneVisible": self.live.phone_visible(ts)},
+                at=now,
+            )
             return IngestResult(accepted=True)
 
         if isinstance(msg, SensorMessage):

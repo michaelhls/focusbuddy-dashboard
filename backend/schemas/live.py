@@ -15,6 +15,11 @@ class SensorNow(ApiModel):
     motion: int | None
 
 
+class VisionNow(ApiModel):
+    label: str  # phone_visible | book_only | empty
+    scores: dict[str, float]  # boleh tidak lengkap (fake publisher hanya mengirim phone_visible)
+
+
 class PredictionNow(ApiModel):
     label: Level
     proba: dict[str, float]
@@ -67,6 +72,7 @@ class LiveSnapshot(ApiModel):
     sensor: SensorNow | None
     dock: int | None
     phone_visible: bool | None  # mayoritas frame kamera 3 detik terakhir
+    vision: VisionNow | None  # frame kamera terakhir
     prediction: PredictionNow | None
     devices: list[DeviceStatus]
     env: EnvNow | None

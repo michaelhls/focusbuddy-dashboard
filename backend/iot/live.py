@@ -68,6 +68,7 @@ class LiveState:
         self.sensor: dict[str, Any] | None = None
         self.dock: int | None = None
         self.vision: deque[tuple[float, str]] = deque(maxlen=64)
+        self.vision_last: dict[str, Any] | None = None
         self.prediction: dict[str, Any] | None = None
         self.updated_at: float | None = None
 
@@ -104,6 +105,7 @@ class LiveState:
     def apply_vision(self, msg: VisionMessage, now: float) -> None:
         self._hit(TOPIC_VISION, now)
         self.vision.append((now, msg.label))
+        self.vision_last = {"label": msg.label, "scores": dict(msg.scores)}
 
     def apply_prediction(self, msg: PredictionMessage, now: float) -> None:
         self._hit(TOPIC_PREDICTION, now)
@@ -209,6 +211,7 @@ class LiveState:
             "sensor": dict(self.sensor) if self.sensor else None,
             "dock": self.dock,
             "phone_visible": self.phone_visible(now),
+            "vision": dict(self.vision_last) if self.vision_last else None,
             "prediction": prediction,
             "devices": self.devices(now),
             "env": env,

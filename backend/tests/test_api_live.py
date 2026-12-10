@@ -23,7 +23,7 @@ class TestSnapshot:
 
     def test_empty_snapshot(self, client: TestClient, auth: dict[str, str]) -> None:
         live = client.get("/api/live", headers=auth).json()
-        assert live["sensor"] is None and live["env"] is None and live["prediction"] is None
+        assert live["sensor"] is None and live["env"] is None and live["prediction"] is None and live["vision"] is None
         assert live["timerState"] == "idle" and live["online"] is False and live["mqttEnabled"] is False
         assert [d["key"] for d in live["devices"]] == ["sensor", "camera", "model"]
         assert {d["state"] for d in live["devices"]} == {"down"}
@@ -114,11 +114,11 @@ class TestWebSocket:
             conn.send_bytes(b"\x00\x01")
             assert conn.receive_json()["type"] == "error"
             client.post("/api/iot/vision", json={"label": "empty"}, headers=DEVICE)
-            assert conn.receive_json() == {
-                "type": "vision",
-                "data": {"label": "empty", "phoneVisible": False},
-                "at": msg["at"],
-            }
+            client.post("/api/iot/vision", json={"label": "book_only", "scores": {"book_only": 0.9}}, headers=DEVICE)
+            vision = conn.receive_json()
+            assert vision["type"] == "vision" and vision["at"] == msg["at"]
+            assert vision["data"] == {"label": "empty", "scores": {}, "phoneVisible": False}
+            assert conn.receive_json()["data"]["scores"] == {"book_only": 0.9}
         finally:
             ws.__exit__(None, None, None)
         assert len(client.app.state.hub) == 0  # type: ignore[attr-defined]
@@ -143,3 +143,9 @@ class TestWebSocket:
             assert conn.receive_json()["type"] == "sensor"
         finally:
             ws.__exit__(None, None, None)
+
+
+def test_snapshot_keeps_last_vision_frame(client: TestClient, auth: dict[str, str]) -> None:
+    client.post("/api/iot/vision", json={"label": "phone_visible", "scores": {"phone_visible": 0.87}}, headers=DEVICE)
+    vision = client.get("/api/live", headers=auth).json()["vision"]
+    assert vision == {"label": "phone_visible", "scores": {"phone_visible": 0.87}}
