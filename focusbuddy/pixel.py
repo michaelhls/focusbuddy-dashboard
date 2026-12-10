@@ -1,7 +1,7 @@
 """Wajah buddy & angka pixel untuk layar OLED 128x64.
 
 Satu sumber gambar untuk dua tempat:
-- dashboard  -> web/assets/js/buddy.js (salinan wajah yang sama, ubah keduanya bersamaan)
+- dashboard  -> render_screen_svg()  (kembaran layar OLED di hero dashboard)
 - firmware   -> tools/export_oled_bitmaps.py  (array C untuk Adafruit drawBitmap / U8g2)
 
 Wajah digambar di grid logis 32x11, lalu diperbesar 4x menjadi 128x44 piksel.

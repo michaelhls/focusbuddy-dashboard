@@ -2,13 +2,18 @@
 
 Asisten meja belajar untuk pelajar, dengan maskot **Buddy**, untuk Final Project Stage 3 SIC Batch 8.
 
+- **Dashboard Streamlit** (`app.py`): dashboard lama yang saat ini ter-deploy. Sudah membaca data simulasi CSV dan MQTT asli.
 - **Dashboard web** (`web/`): HTML + CSS + JS biasa, tanpa build. Tampilan sesuai desain Figma tim, desktop dan HP, mode terang/gelap.
 - **Jalur IoT** (Python): ESP32 kirim data lewat MQTT, inference service menebak tingkat distraksi lalu memerintah OLED, LED, dan buzzer.
 
 > **Backend dashboard belum ada.** Halaman web memakai data contoh (`web/assets/js/data.js`) dan menyimpan login, preferensi, dan riwayat sementara di `localStorage` browser. Sesi berjalan disimulasikan di `web/assets/js/pages/sesi.js`.
 
 ```
-web/                          dashboard web (buka web/index.html)
+app.py                        dashboard Streamlit yang ter-deploy (streamlit run app.py)
+.streamlit/config.toml        tema Streamlit: warna, font lokal (static/fonts/)
+focusbuddy/theme.py, ui.py    CSS dan potongan HTML untuk dashboard Streamlit
+focusbuddy/mascot.py          maskot Buddy untuk dashboard Streamlit
+web/                          dashboard web baru (buka web/index.html)
   index.html                  landing
   masuk.html, daftar.html     masuk & daftar (validasi di browser saja)
   beranda.html                ringkasan belajar, wawasan lingkungan, tren 7 hari
@@ -44,13 +49,16 @@ Untuk menyambungkan ke alat nanti, browser tidak bisa membaca MQTT di port 1883 
 1. nyalakan listener WebSocket di Mosquitto lalu subscribe dari `web/` pakai `mqtt.js`, atau
 2. buat backend kecil (mis. FastAPI) yang subscribe MQTT memakai `focusbuddy/sources.py`, lalu meneruskan data ke web lewat API/WebSocket. Login dan riwayat sesi juga butuh backend ini.
 
-## Menjalankan jalur IoT (Windows)
+## Menjalankan dashboard Streamlit & jalur IoT (Windows)
 
 ```bat
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+streamlit run app.py
 ```
+
+> **Jangan hapus `app.py` dulu.** Server deploy masih menjalankan `streamlit run app.py`. Pindah ke `web/` harus menunggu server diubah (mis. nginx yang menyajikan folder `web/`).
 
 Butuh Python 3.10+.
 

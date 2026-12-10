@@ -20,8 +20,22 @@ CLASS_HINT = {
     "MODERATE": "HP sesekali diambil atau terlihat.",
     "HIGH": "HP sering dipegang atau dipakai.",
 }
-# Warna tingkat di dashboard web ada di web/assets/css/app.css (--low, --mod, --high).
-# Hijau = rendah, kuning = sedang, merah = tinggi. Sama dengan warna LED di alat.
+CLASS_ICON = {
+    "LOW": ":material/menu_book:",
+    "MODERATE": ":material/notifications:",
+    "HIGH": ":material/smartphone:",
+}
+# Nama warna markdown Streamlit; nilainya diatur di .streamlit/config.toml
+CLASS_MD_COLOR = {"LOW": "green", "MODERATE": "yellow", "HIGH": "red"}
+
+# Warna kelas per mode tema (dicek validator palet: lolos CVD & normal-vision, terang & gelap).
+# Hijau toska = rendah, kuning = sedang, merah = tinggi. Sama dengan warna LED di alat.
+CLASS_COLOR = {
+    "light": {"LOW": "#0A8F7A", "MODERATE": "#C98F00", "HIGH": "#D2393B"},
+    "dark": {"LOW": "#14A38A", "MODERATE": "#C99410", "HIGH": "#D9434F"},
+}
+SENSOR_COLOR = {"light": "#2F5BD3", "dark": "#6F9BFF"}
+OLED_BEZEL = {"light": "#1B2240", "dark": "#2A3552"}
 
 # Ekspresi wajah OLED per kelas
 CLASS_FACE = {"LOW": "happy", "MODERATE": "glance", "HIGH": "worried"}

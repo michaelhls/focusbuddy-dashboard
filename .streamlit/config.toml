@@ -1,0 +1,95 @@
+# Tema FocusBuddy: biru muda + putih (mode terang) dan biru malam (mode gelap).
+# Ganti mode lewat menu ⋮ di kanan atas: Light, Dark, atau System.
+# Kartu, hero, dan animasi diatur di focusbuddy/theme.py. Penjelasan lengkap ada di DESIGN.md.
+
+[server]
+enableStaticServing = true   # font disajikan lokal, jadi tetap jalan tanpa internet
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# "viewer": menu ⋮ tampil (berisi pilihan Light/Dark/System), tombol developer disembunyikan
+toolbarMode = "viewer"
+
+# Pasangan huruf hasil deal Taste Skill untuk halaman tech: Sora (judul) + Figtree (teks).
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/fonts/figtree-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/fonts/figtree-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Sora"
+url = "app/static/fonts/sora-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Sora"
+url = "app/static/fonts/sora-latin-500-normal.woff2"
+weight = 500
+
+[theme]
+font = "Figtree"
+headingFont = "Sora"
+baseFontSize = 16
+headingFontSizes = ["2.2rem", "1.7rem", "1.35rem", "1.15rem", "1rem", "0.9rem"]
+headingFontWeights = [400, 500, 500, 500, 500, 500]
+metricValueFontSize = "1.8rem"
+metricValueFontWeight = 500
+baseRadius = "16px"
+buttonRadius = "full"
+paddingTop = "1rem"
+paddingBottom = "2.5rem"
+
+[theme.light]
+backgroundColor = "#F3F8FF"
+secondaryBackgroundColor = "#E3EFFD"
+textColor = "#0F2747"
+borderColor = "#D3E2F4"
+primaryColor = "#1F6FE0"
+linkColor = "#1A5FC4"
+greenColor = "#0A8F7A"
+greenTextColor = "#06705F"
+yellowColor = "#C98F00"
+yellowTextColor = "#7A5500"
+orangeColor = "#E0661A"
+orangeTextColor = "#A8480C"
+redColor = "#D2393B"
+redTextColor = "#A82A2C"
+blueColor = "#1F6FE0"
+blueTextColor = "#1A5FC4"
+chartCategoricalColors = ["#1F6FE0", "#0A8F7A", "#C98F00", "#D2393B"]
+
+[theme.light.sidebar]
+paddingTop = "0rem"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF5FF"
+
+[theme.dark]
+backgroundColor = "#0A1630"
+secondaryBackgroundColor = "#17305A"
+textColor = "#EAF3FF"
+borderColor = "#21395F"
+primaryColor = "#2F7BEA"
+linkColor = "#8FC3FF"
+greenColor = "#14A38A"
+greenTextColor = "#5FDDBD"
+yellowColor = "#C99410"
+yellowTextColor = "#F2C55C"
+orangeColor = "#F0803C"
+orangeTextColor = "#FFAE7A"
+redColor = "#D9434F"
+redTextColor = "#FF8A93"
+blueColor = "#6FB6FF"
+blueTextColor = "#8FC3FF"
+chartCategoricalColors = ["#6FB6FF", "#14A38A", "#C99410", "#D9434F"]
+
+[theme.dark.sidebar]
+paddingTop = "0rem"
+backgroundColor = "#10223F"
+secondaryBackgroundColor = "#17305A"
