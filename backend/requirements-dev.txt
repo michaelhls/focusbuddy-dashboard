@@ -1,0 +1,6 @@
+# Untuk menjalankan unit test:  pip install -r backend/requirements-dev.txt
+-r requirements.txt
+pytest>=8
+# TestClient: Starlette versi baru memakai httpx2, versi lama memakai httpx.
+httpx2>=2.0
+httpx>=0.27
