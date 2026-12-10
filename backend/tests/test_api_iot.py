@@ -177,6 +177,8 @@ class TestDashboard:
         d = client.get("/api/dashboard", headers=auth).json()
         assert set(d) == {
             "user",
+            "prefs",
+            "active",
             "device",
             "summary",
             "trend7",
@@ -188,7 +190,18 @@ class TestDashboard:
             "sessions",
         }
         assert set(d["summary"]) == {"today", "week", "all"}
-        assert set(d["summary"]["today"]) == {"sessions", "focusMin", "avgMin", "streak", "delta", "title", "text"}
+        assert d["active"] is None and d["prefs"]["preset"] == "25/5"
+        assert set(d["summary"]["today"]) == {
+            "sessions",
+            "focusMin",
+            "avgMin",
+            "avgScore",
+            "streak",
+            "delta",
+            "title",
+            "text",
+        }
+        assert d["summary"]["today"]["avgScore"] == 100  # sensor ada, tanpa prediksi dan tanpa HP diangkat
         assert d["summary"]["today"]["sessions"] == 1 and d["summary"]["today"]["focusMin"] == 20
         assert len(d["trend7"]) == 7 and d["trend7"][-1] == {
             "d": "Jum",
@@ -217,3 +230,44 @@ class TestDashboard:
         assert_error(client.get("/api/stats/trend?days=0", headers=auth), 422, "validation_error")
         assert_error(client.get("/api/stats/trend?days=32", headers=auth), 422, "validation_error")
         assert_error(client.get("/api/dashboard"), 401, "not_authenticated")
+
+
+class TestProgress:
+    def test_running_session(self, client: TestClient, auth: dict[str, str], clock: FakeClock) -> None:
+        sid = start_session(client, auth)["id"]
+        assert client.get("/api/dashboard", headers=auth).json()["active"]["id"] == sid
+        empty = client.get(f"/api/sessions/{sid}/progress", headers=auth).json()
+        assert empty["pickups"] == 0 and empty["level"] is None and empty["readings"] == []
+        assert [e["text"] for e in empty["events"]] == ["Sesi Pomodoro dimulai"]
+
+        clock.advance(10)
+        _post(client, "sensor", sensor(dock=1, light=100))
+        clock.advance(400)  # bacaan pertama jatuh di luar jendela 5 menit
+        _post(client, "sensor", sensor(dock=0, light=200))
+        _post(client, "prediction", prediction("MODERATE"))
+        clock.advance(5)
+        p = client.get(f"/api/sessions/{sid}/progress", headers=auth).json()
+        assert p["status"] == "running" and p["elapsedS"] == 415.0
+        assert p["pickups"] == 1 and p["level"] == "MODERATE"
+        assert [r["light"] for r in p["readings"]] == [200.0]
+        assert p["readings"][0]["tS"] == 410.0
+        last = p["events"][-1]
+        assert last == {"tS": 410.0, "kind": "pickup", "text": "HP diangkat dari tempatnya", "level": "MODERATE"}
+
+    def test_completed_session_uses_final_length(
+        self, client: TestClient, auth: dict[str, str], clock: FakeClock
+    ) -> None:
+        sid = start_session(client, auth)["id"]
+        clock.advance(120)
+        client.post(f"/api/sessions/{sid}/end", headers=auth)
+        clock.advance(3600)
+        p = client.get(f"/api/sessions/{sid}/progress", headers=auth).json()
+        assert p["status"] == "completed" and p["elapsedS"] == 120.0
+
+    def test_private_and_validated(self, client: TestClient, register: Any) -> None:
+        a = register("a@contoh.com")
+        b = register("b@contoh.com")
+        sid = start_session(client, a)["id"]
+        assert_error(client.get(f"/api/sessions/{sid}/progress", headers=b), 404, "session_not_found")
+        assert_error(client.get("/api/sessions/xyz/progress", headers=a), 422, "validation_error")
+        assert_error(client.get(f"/api/sessions/{sid}/progress"), 401, "not_authenticated")

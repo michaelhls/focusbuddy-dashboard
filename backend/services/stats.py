@@ -89,6 +89,7 @@ def range_summary(sessions: Sequence[DoneSession], key: str, today: date) -> dic
 
     n = len(cur)
     focus = sum(s.minutes for s in cur)
+    scores = [s.score for s in cur if s.score is not None]
     if n == 0:
         title = _EMPTY_TITLE[key]
         text = "Mulai satu sesi singkat, misalnya Pomodoro 15/3, nanti ringkasannya muncul di sini."
@@ -105,6 +106,7 @@ def range_summary(sessions: Sequence[DoneSession], key: str, today: date) -> dic
         "sessions": n,
         "focus_min": focus,
         "avg_min": round(focus / n) if n else 0,
+        "avg_score": round(statistics.fmean(scores)) if scores else None,
         "streak": day_streak((s.day for s in sessions), today),
         "delta": delta,
         "title": title,

@@ -18,10 +18,19 @@ from ..core.errors import ApiError
 from ..core.settings import RoomTarget
 from ..db.models import Prediction, SensorReading, SessionEvent, StudySession
 from ..schemas.common import METHOD_NAME
-from ..schemas.sessions import ActiveSessionOut, SessionOut, SessionStart, TempStats
+from ..schemas.sessions import (
+    ActiveSessionOut,
+    ProgressEvent,
+    ProgressReading,
+    SessionOut,
+    SessionProgressOut,
+    SessionStart,
+    TempStats,
+)
 from .stats import DoneSession
 from .summary import PredictionPoint, ReadingPoint, summarize
 
+PROGRESS_WINDOW_S = 300  # data sensor yang dikirim ke halaman Sesi: 5 menit terakhir
 PICKUP_TEXT = "HP diangkat dari tempatnya"
 RETURN_TEXT = "HP kembali ke tempatnya"
 
@@ -241,6 +250,34 @@ async def end(db: AsyncSession, s: StudySession, now: datetime, target: RoomTarg
     db.add(new_event(s, kind="end", text=text, level="INFO", now=now))
     await db.commit()
     return s
+
+
+async def progress(db: AsyncSession, s: StudySession, now: datetime) -> SessionProgressOut:
+    act = s.active_s if s.status == "completed" and s.active_s is not None else elapsed(s, now)
+    events = (await events_for(db, [s.id]))[s.id]
+    level = await db.scalar(
+        select(Prediction.label)
+        .where(Prediction.session_id == s.id)
+        .order_by(Prediction.received_at.desc(), Prediction.id.desc())
+        .limit(1)
+    )
+    readings = await db.scalars(
+        select(SensorReading)
+        .where(SensorReading.session_id == s.id, SensorReading.t_s >= act - PROGRESS_WINDOW_S)
+        .order_by(SensorReading.received_at, SensorReading.id)
+    )
+    return SessionProgressOut(
+        id=s.id,
+        status=s.status,
+        elapsed_s=round(act, 1),
+        pickups=sum(1 for e in events if e.kind == "pickup"),
+        level=level,
+        events=[ProgressEvent(t_s=e.t_s, kind=e.kind, text=e.text, level=e.level) for e in events],
+        readings=[
+            ProgressReading(t_s=r.t_s, light=r.light, temperature=r.temperature, humidity=r.humidity, motion=r.motion)
+            for r in readings
+        ],
+    )
 
 
 async def delete(db: AsyncSession, s: StudySession) -> None:

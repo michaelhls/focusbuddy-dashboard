@@ -87,3 +87,30 @@ class SessionListOut(ApiModel):
     total: int
     limit: int
     offset: int
+
+
+class ProgressEvent(ApiModel):
+    t_s: float = Field(description="Detik sesi berjalan saat kejadian (tanpa jeda).")
+    kind: str
+    text: str
+    level: EventLevel
+
+
+class ProgressReading(ApiModel):
+    t_s: float
+    light: float | None
+    temperature: float | None
+    humidity: float | None
+    motion: int | None
+
+
+class SessionProgressOut(ApiModel):
+    """Data sesi sejauh ini, untuk halaman Sesi saat dibuka atau di-refresh di tengah sesi."""
+
+    id: str
+    status: Literal["running", "paused", "completed"]
+    elapsed_s: float
+    pickups: int
+    level: Level | None = Field(description="Prediksi terakhir selama sesi; kosong kalau model belum mengirim.")
+    events: list[ProgressEvent]
+    readings: list[ProgressReading] = Field(description="Data sensor 5 menit terakhir (waktu sesi).")

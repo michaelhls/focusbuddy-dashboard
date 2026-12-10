@@ -10,7 +10,7 @@ from fastapi import APIRouter, Path, Query, Request, Response, status
 from ..core.errors import ApiError
 from ..deps import Clock, CurrentUser, DbSession, SettingsDep
 from ..schemas.common import error_responses
-from ..schemas.sessions import ActiveSessionOut, SessionListOut, SessionOut, SessionStart
+from ..schemas.sessions import ActiveSessionOut, SessionListOut, SessionOut, SessionProgressOut, SessionStart
 from ..services import sessions
 
 router = APIRouter(prefix="/sessions", tags=["Sesi"], responses=error_responses(401))
@@ -121,6 +121,17 @@ async def list_sessions(
     return SessionListOut(
         items=[sessions.to_session_out(s, events[s.id], tz) for s in items], total=total, limit=limit, offset=offset
     )
+
+
+@router.get(
+    "/{session_id}/progress",
+    response_model=SessionProgressOut,
+    responses=error_responses(404, 422),
+    summary="Data sesi sejauh ini",
+    description="Kejadian, jumlah HP diangkat, prediksi terakhir, dan sensor 5 menit terakhir. Dipakai halaman Sesi.",
+)
+async def session_progress(session_id: SessionId, user: CurrentUser, db: DbSession, clock: Clock) -> SessionProgressOut:
+    return await sessions.progress(db, await sessions.get_owned(db, user.id, session_id), clock())
 
 
 @router.get(

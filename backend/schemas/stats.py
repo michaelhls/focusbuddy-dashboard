@@ -9,8 +9,8 @@ from pydantic import Field
 
 from .common import ApiModel, Level
 from .live import DeviceInfo, EnvNow, SensorNow
-from .sessions import SessionOut
-from .users import UserOut
+from .sessions import ActiveSessionOut, SessionOut
+from .users import PreferencesOut, UserOut
 
 Range = Literal["today", "week", "all"]
 
@@ -21,6 +21,7 @@ class RangeSummary(ApiModel):
     sessions: int
     focus_min: int
     avg_min: int
+    avg_score: int | None = Field(description="Rata-rata skor fokus; kosong kalau belum ada sesi berdata alat.")
     streak: int = Field(description="Hari berturut-turut dengan minimal satu sesi.")
     delta: str
     title: str
@@ -61,9 +62,11 @@ class TargetOut(ApiModel):
 
 
 class DashboardOut(ApiModel):
-    """Isi FB.data di web/assets/js/data.js dalam satu panggilan."""
+    """Isi FB.data untuk web (dimuat web/assets/js/api.js) dalam satu panggilan."""
 
     user: UserOut
+    prefs: PreferencesOut
+    active: ActiveSessionOut | None = Field(description="Sesi yang belum selesai, kosong kalau tidak ada.")
     device: DeviceInfo
     summary: SummaryAll
     trend7: list[TrendDay]

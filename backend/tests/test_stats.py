@@ -53,6 +53,7 @@ class TestRangeSummary:
         data = [s(0, 25), s(0, 40, level="MODERATE"), s(1, 30)]
         out = range_summary(data, "today", TODAY)
         assert out["sessions"] == 2 and out["focus_min"] == 65 and out["avg_min"] == 32
+        assert out["avg_score"] == 90
         assert out["delta"] == "+1 dari kemarin"
         assert out["text"] == "Hari ini kamu sudah menyelesaikan 2 sesi belajar dengan rata-rata distraksi sedang."
         assert out["streak"] == 2
@@ -77,7 +78,8 @@ class TestRangeSummary:
         assert range_summary([s(first), s(0)], "all", TODAY)["delta"] == text
 
     def test_sessions_without_level_are_counted_but_not_rated(self) -> None:
-        out = range_summary([s(0, level=None)], "today", TODAY)
+        out = range_summary([s(0, level=None, score=None)], "today", TODAY)
+        assert out["avg_score"] is None
         assert out["sessions"] == 1
         assert out["text"].endswith("1 sesi belajar.")
 

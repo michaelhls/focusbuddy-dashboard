@@ -1,6 +1,6 @@
 """Dasar model API.
 
-JSON memakai camelCase (sama dengan web/assets/js/data.js), kode Python memakai snake_case.
+JSON memakai camelCase (yang dipakai web/assets/js/pages/*.js), kode Python memakai snake_case.
 Input boleh ditulis dengan salah satunya. Input divalidasi ketat: tipe harus pas
 (mis. "4" bukan angka 4) dan kolom yang tidak dikenal ditolak.
 """

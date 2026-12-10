@@ -10,8 +10,8 @@ from ..deps import Clock, CurrentUser, DbSession, SettingsDep
 from ..schemas.common import error_responses
 from ..schemas.live import DeviceInfo
 from ..schemas.stats import DashboardOut, Range, RangeSummary, SummaryAll, TargetOut, TrendDay
-from ..schemas.users import UserOut
-from ..services import sessions, stats
+from ..schemas.users import PreferencesOut, UserOut
+from ..services import sessions, stats, users
 from .live import device_info
 
 router = APIRouter(tags=["Statistik"], responses=error_responses(401))
@@ -48,8 +48,7 @@ async def trend(
     "/dashboard",
     response_model=DashboardOut,
     summary="Semua data Beranda",
-    description="Bentuknya sama dengan FB.data di web/assets/js/data.js, "
-    "jadi data contoh bisa diganti satu panggilan ini.",
+    description="Isi FB.data untuk semua halaman web (dimuat web/assets/js/app.js saat halaman dibuka).",
 )
 async def dashboard(
     request: Request, user: CurrentUser, db: DbSession, settings: SettingsDep, clock: Clock
@@ -57,6 +56,7 @@ async def dashboard(
     now = clock()
     today = now.astimezone(settings.tz).date()
     done = await sessions.load_done(db, user.id, settings.tz)
+    open_s = await sessions.get_open(db, user.id)
     live = request.app.state.live
     env, _ = live.env(settings.target)
     device: DeviceInfo = device_info(request, now)
@@ -70,6 +70,8 @@ async def dashboard(
     flow.append({"name": "Dashboard", "sub": "Terhubung", "dot": True})
     return DashboardOut(
         user=UserOut.model_validate(user),
+        prefs=PreferencesOut.model_validate(await users.get_preferences(db, user.id)),
+        active=sessions.to_active_out(open_s, now) if open_s else None,
         device=device,
         summary=SummaryAll(**{k: stats.range_summary(done, k, today) for k in ("today", "week", "all")}),
         trend7=stats.trend(done, today, 7),
