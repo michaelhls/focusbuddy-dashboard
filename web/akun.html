@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akun · FocusBuddy</title>
+  <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/buddy.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</head>
+<body data-nav="akun">
+  <div class="app">
+    <main class="main">
+      <header class="page-head">
+        <div class="t">
+          <a class="back-btn mobile-only" href="beranda.html" aria-label="Kembali ke Beranda" data-icon="back"></a>
+          <div>
+            <h1>Akun</h1>
+            <p>Profil pengguna, perangkat, dan pengaturan belajar</p>
+          </div>
+        </div>
+        <div class="head-actions">
+          <span data-theme-slot></span>
+          <button type="button" class="btn btn-outline btn-pill desktop-only logout" style="height:30px;font-size:.8rem;color:var(--high-text)">Keluar dari Akun</button>
+        </div>
+      </header>
+
+      <section class="hero" style="padding:20px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:16px;flex:1;min-width:220px">
+          <div class="avatar" id="avatar"></div>
+          <div><h2 id="name" style="font-size:1.6rem"></h2><p id="email"></p></div>
+        </div>
+        <div class="hero-side" id="user-stats" style="flex:none"></div>
+      </section>
+
+      <section class="card mt-lg">
+        <h3 class="card-title">Perangkat FocusBuddy</h3>
+        <p class="card-sub" style="margin-bottom:12px">Status koneksi alat dan pemrosesan kamera.</p>
+        <div class="rows" id="device"></div>
+      </section>
+
+      <section class="card mt">
+        <h3 class="card-title">Preferensi belajar</h3>
+        <p class="card-sub" style="margin-bottom:12px">Pengaturan bawaan saat memulai sesi baru.</p>
+        <div class="rows">
+          <div class="row">
+            <div><b>Metode bawaan</b><small id="method-text"></small></div>
+            <a class="link" href="mulai-sesi.html">Ubah</a>
+          </div>
+          <label class="row" style="cursor:pointer">
+            <div><b>Peringatan buzzer singkat</b><small>Bunyi &amp; pesan OLED saat HP terdeteksi</small></div>
+            <input type="checkbox" class="check" id="pref-buzzer">
+          </label>
+          <label class="row" style="cursor:pointer">
+            <div><b>Ringkasan belajar harian</b><small>Kirim laporan singkat tiap pukul 21:00</small></div>
+            <input type="checkbox" class="check" id="pref-daily">
+          </label>
+        </div>
+      </section>
+
+      <button type="button" class="btn btn-outline btn-block mt-lg mobile-only logout" style="color:var(--high-text);height:50px"></button>
+    </main>
+  </div>
+  <script src="assets/js/pages/akun.js"></script>
+</body>
+</html>
