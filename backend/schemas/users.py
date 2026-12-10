@@ -49,7 +49,7 @@ class PasswordChange(ApiInput):
     @model_validator(mode="after")
     def _must_differ(self) -> PasswordChange:
         if self.current_password == self.new_password:
-            raise ValueError("Sandi baru harus berbeda dari sandi lama.")
+            raise ValueError("Kata sandi baru harus berbeda dari kata sandi lama.")
         return self
 
 

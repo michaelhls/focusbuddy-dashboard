@@ -207,7 +207,7 @@ class TestEnvironment:
     def test_all_three_recommendations(self) -> None:
         recs = recommendations(temperature=27.4, humidity=77, light=2404, target=TARGET)
         assert [r["kind"] for r in recs] == ["temperature", "humidity", "light"]
-        assert recs[0]["title"] == "Suhu 27,4 °C · Target analisis ~24 °C"
+        assert recs[0]["title"] == "Suhu 27,4 °C · target ~24 °C"
         assert "ventilasi" in recs[1]["advice"]
         assert env_status(recs) == "Perlu diatur"
 

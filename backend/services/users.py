@@ -79,7 +79,7 @@ async def change_password(
     db: AsyncSession, user: User, payload: PasswordChange, *, iterations: int, now: datetime
 ) -> User:
     if not await _verify(payload.current_password, user.password_hash):
-        raise ApiError(400, "Sandi lama salah. Ketik ulang sandi yang sekarang kamu pakai.", "wrong_password")
+        raise ApiError(400, "Kata sandi lama salah. Ketik ulang kata sandi yang sekarang kamu pakai.", "wrong_password")
     user.password_hash = await _hash(payload.new_password, iterations)
     user.token_version += 1
     user.updated_at = now

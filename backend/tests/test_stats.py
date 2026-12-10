@@ -55,7 +55,7 @@ class TestRangeSummary:
         assert out["sessions"] == 2 and out["focus_min"] == 65 and out["avg_min"] == 32
         assert out["avg_score"] == 90
         assert out["delta"] == "+1 dari kemarin"
-        assert out["text"] == "Hari ini kamu sudah menyelesaikan 2 sesi belajar dengan rata-rata distraksi sedang."
+        assert out["text"] == "Hari ini kamu menyelesaikan 2 sesi belajar dengan rata-rata distraksi sedang."
         assert out["streak"] == 2
 
     def test_negative_delta(self) -> None:
@@ -66,10 +66,15 @@ class TestRangeSummary:
         out = range_summary(data, "week", TODAY)
         assert out["sessions"] == 2
         assert out["delta"] == "Sama dengan minggu lalu"
-        assert out["title"] == "Terus jaga ritmenya!"
+        assert out["title"] == "Belajarmu 7 hari terakhir"
 
-    def test_week_growing_title(self) -> None:
-        assert range_summary([s(0), s(1), s(8)], "week", TODAY)["title"] == "Kebiasaan fokusmu makin baik!"
+    def test_titles_do_not_praise_from_counts(self) -> None:
+        titles = {k: range_summary([s(0), s(1), s(8)], k, TODAY)["title"] for k in ("today", "week", "all")}
+        assert titles == {
+            "today": "Belajarmu hari ini",
+            "week": "Belajarmu 7 hari terakhir",
+            "all": "Belajarmu sejak awal",
+        }
 
     @pytest.mark.parametrize(
         ("first", "text"), [(0, "Sejak hari ini"), (3, "Sejak 3 hari lalu"), (21, "Sejak 3 minggu lalu")]
@@ -108,9 +113,9 @@ class TestTrend:
 
 class TestInsight:
     def test_not_enough_data(self) -> None:
-        out = insight([s(0), s(1), s(2, temp=None)], "Princess")
+        out = insight([s(0), s(1), s(2, temp=None)])
         assert out["source"] == "none" and out["tags"] == []
-        assert "Princess" in out["text"]
+        assert "3 sesi" in out["text"]
 
     def test_picks_light_condition_with_best_score(self) -> None:
         data = [
@@ -119,7 +124,7 @@ class TestInsight:
             s(2, score=50, light=2200, temp=29.0),
             s(3, score=60, light=1500, temp=28.5),
         ]
-        out = insight(data, "Princess")
+        out = insight(data)
         assert out["source"] == "rule"
-        assert out["text"] == "Princess lebih fokus belajar saat cahaya redup dan suhu ruang sekitar 24 °C."
+        assert out["text"] == "Skor fokusmu paling tinggi saat cahaya redup dan suhu ruang sekitar 24 °C."
         assert out["tags"] == ["Cahaya redup · 90%", "Suhu ~24 °C"]

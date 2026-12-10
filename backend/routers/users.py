@@ -27,7 +27,7 @@ async def update_me(payload: ProfileUpdate, user: CurrentUser, db: DbSession, cl
     "/password",
     response_model=TokenOut,
     responses=error_responses(400, 422),
-    summary="Ganti sandi",
+    summary="Ganti kata sandi",
     description="Semua token lama langsung tidak berlaku. Pakai token baru dari respons ini.",
 )
 async def change_password(

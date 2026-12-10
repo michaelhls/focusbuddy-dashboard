@@ -61,7 +61,9 @@ async def login(payload: LoginIn, request: Request, db: DbSession, settings: Set
     if user is None:
         limiter.fail(key)
         raise ApiError(
-            401, "Email atau sandi salah. Cek lagi, atau daftar dulu kalau belum punya akun.", "invalid_credentials"
+            401,
+            "Email atau kata sandi salah. Cek lagi, atau daftar dulu kalau belum punya akun.",
+            "invalid_credentials",
         )
     limiter.reset(key)
     return token_out(request, user)

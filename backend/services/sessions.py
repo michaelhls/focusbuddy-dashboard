@@ -243,7 +243,7 @@ async def end(db: AsyncSession, s: StudySession, now: datetime, target: RoomTarg
     s.status = "completed"
     s.ended_at = now
     text = (
-        f"Sesi selesai · streak terbaik {clock_text(summary.streak_s)}"
+        f"Sesi selesai · fokus terpanjang {clock_text(summary.streak_s)}"
         if summary.streak_s is not None
         else "Sesi selesai · ringkasan tersimpan"
     )

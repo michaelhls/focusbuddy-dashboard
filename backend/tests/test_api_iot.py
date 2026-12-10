@@ -129,7 +129,7 @@ class TestSessionFlow:
             "HP kembali ke tempatnya",
             "Distraksi naik ke tinggi",
         ]
-        assert texts[-1].startswith("Sesi selesai · streak terbaik ")
+        assert texts[-1].startswith("Sesi selesai · fokus terpanjang ")
         levels = {e[1]: e[2] for e in out["events"]}
         assert levels["HP diangkat dari tempatnya"] == "MODERATE" and levels["Distraksi naik ke tinggi"] == "HIGH"
 
@@ -217,7 +217,7 @@ class TestDashboard:
             "status": "Perlu diatur",
         }
         assert d["target"] == {"tempMax": 25.0, "tempIdeal": 24.0, "humMin": 45.0, "humMax": 65.0, "lightMax": 900.0}
-        assert [f["name"] for f in d["flow"]] == ["ESP32 DevKit", "ESP32-CAM", "Layanan model", "Dashboard"]
+        assert [f["name"] for f in d["flow"]] == ["ESP32 DevKit", "ESP32-CAM", "Layanan model", "Aplikasi FocusBuddy"]
         assert d["sensorsStart"]["light"] == 2310.0
         assert set(d["device"]) >= {"name", "firmware", "online"}
         assert d["sessions"][0]["id"] == sid and d["insight"]["source"] == "none"

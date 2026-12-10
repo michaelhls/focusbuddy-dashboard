@@ -62,10 +62,10 @@ def _since(sessions: Sequence[DoneSession], today: date) -> str:
 _EMPTY_TITLE = {
     "today": "Belum ada sesi hari ini",
     "week": "Belum ada sesi minggu ini",
-    "all": "Ayo mulai sesi pertamamu",
+    "all": "Belum ada sesi",
 }
 _LEAD = {
-    "today": "Hari ini kamu sudah menyelesaikan",
+    "today": "Hari ini kamu menyelesaikan",
     "week": "Dalam 7 hari terakhir, kamu menyelesaikan",
     "all": "Sejak awal memakai FocusBuddy, kamu menyelesaikan",
 }
@@ -94,11 +94,8 @@ def range_summary(sessions: Sequence[DoneSession], key: str, today: date) -> dic
         title = _EMPTY_TITLE[key]
         text = "Mulai satu sesi singkat, misalnya Pomodoro 15/3, nanti ringkasannya muncul di sini."
     else:
-        title = {
-            "today": "Awal hari yang bagus!",
-            "week": "Kebiasaan fokusmu makin baik!" if n > len(prev) else "Terus jaga ritmenya!",
-            "all": "Kamu sudah jauh melangkah!",
-        }[key]
+        # Judul netral: jumlah sesi saja tidak cukup untuk menilai fokus membaik.
+        title = {"today": "Belajarmu hari ini", "week": "Belajarmu 7 hari terakhir", "all": "Belajarmu sejak awal"}[key]
         level = mean_level(cur)
         tail = f" dengan rata-rata distraksi {CLASS_NAME[level].lower()}." if level else "."
         text = f"{_LEAD[key]} {n} sesi belajar{tail}"
@@ -130,7 +127,7 @@ def trend(sessions: Sequence[DoneSession], today: date, days: int = 7) -> list[d
     return out
 
 
-def insight(sessions: Sequence[DoneSession], name: str) -> dict[str, object]:
+def insight(sessions: Sequence[DoneSession]) -> dict[str, object]:
     """Kondisi cahaya dengan skor rata-rata tertinggi. Aturan sederhana; nanti bisa diganti analisis LLM."""
     rows = [
         (light_label(s.light), s.score, s.temp_avg)
@@ -140,8 +137,7 @@ def insight(sessions: Sequence[DoneSession], name: str) -> dict[str, object]:
     if len(rows) < MIN_SESSIONS_FOR_INSIGHT:
         return {
             "text": (
-                f"Selesaikan minimal {MIN_SESSIONS_FOR_INSIGHT} sesi dengan alat menyala, "
-                f"nanti Buddy bisa membaca kondisi belajar terbaik {name}."
+                f"Kondisi belajar terbaikmu bisa dihitung setelah {MIN_SESSIONS_FOR_INSIGHT} sesi dengan alat menyala."
             ),
             "tags": [],
             "source": "none",
@@ -153,7 +149,7 @@ def insight(sessions: Sequence[DoneSession], name: str) -> dict[str, object]:
     score = round(statistics.fmean(sc for sc, _ in best))
     temp = round(statistics.fmean(t for _, t in best))
     return {
-        "text": f"{name} lebih fokus belajar saat cahaya {label.lower()} dan suhu ruang sekitar {temp} °C.",
+        "text": f"Skor fokusmu paling tinggi saat cahaya {label.lower()} dan suhu ruang sekitar {temp} °C.",
         "tags": [f"Cahaya {label.lower()} · {score}%", f"Suhu ~{temp} °C"],
         "source": "rule",
     }

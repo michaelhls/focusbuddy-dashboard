@@ -46,7 +46,7 @@ def recommendations(
         out.append(
             Rec(
                 kind="temperature",
-                title=f"Suhu {fmt_num(temperature)} °C · Target analisis ~{fmt_num(target.temp_ideal, 0)} °C",
+                title=f"Suhu {fmt_num(temperature)} °C · target ~{fmt_num(target.temp_ideal, 0)} °C",
                 advice="Turunkan suhu AC atau nyalakan kipas agar ruang lebih sejuk.",
             )
         )
@@ -55,7 +55,7 @@ def recommendations(
         out.append(
             Rec(
                 kind="humidity",
-                title=f"Kelembapan {fmt_num(humidity, 0)}% · Target {band}%",
+                title=f"Kelembapan {fmt_num(humidity, 0)}% · target {band}%",
                 advice=(
                     "Buka ventilasi atau jendela supaya kamar tidak pengap."
                     if humidity > target.hum_max
@@ -67,8 +67,8 @@ def recommendations(
         out.append(
             Rec(
                 kind="light",
-                title=f"Cahaya {fmt_num(light, 0)} · Target analisis redup",
-                advice="Redupkan lampu utama agar sesuai pola fokus terbaikmu.",
+                title=f"Cahaya {fmt_num(light, 0)} · target di bawah {fmt_num(target.light_max, 0)}",
+                advice="Redupkan lampu utama atau tutup tirai.",
             )
         )
     return out

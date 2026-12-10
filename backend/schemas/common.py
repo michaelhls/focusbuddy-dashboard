@@ -43,7 +43,7 @@ def _email_rules(value: str) -> str:
 
 def _not_blank(value: str) -> str:
     if not value.strip():
-        raise ValueError("Sandi tidak boleh hanya berisi spasi.")
+        raise ValueError("Kata sandi tidak boleh hanya berisi spasi.")
     return value
 
 

@@ -50,7 +50,7 @@ async def user_from_token(db: AsyncSession, token: str, secret: str) -> User:
     if user is None or user.token_version != version:
         raise ApiError(
             401,
-            "Token ini sudah tidak berlaku (mungkin sandi baru saja diganti). Masuk lagi.",
+            "Token ini sudah tidak berlaku (mungkin kata sandi baru saja diganti). Masuk lagi.",
             "token_revoked",
             headers=_WWW,
         )

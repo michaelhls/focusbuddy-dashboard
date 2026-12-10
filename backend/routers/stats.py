@@ -67,7 +67,7 @@ async def dashboard(
         {"name": by_key[k].name, "sub": f"{by_key[k].badge} · {by_key[k].detail}", "dot": by_key[k].state == "ok"}
         for k in ("sensor", "camera", "model")
     ]
-    flow.append({"name": "Dashboard", "sub": "Terhubung", "dot": True})
+    flow.append({"name": "Aplikasi FocusBuddy", "sub": "Terhubung", "dot": True})
     return DashboardOut(
         user=UserOut.model_validate(user),
         prefs=PreferencesOut.model_validate(await users.get_preferences(db, user.id)),
@@ -76,7 +76,7 @@ async def dashboard(
         summary=SummaryAll(**{k: stats.range_summary(done, k, today) for k in ("today", "week", "all")}),
         trend7=stats.trend(done, today, 7),
         env=env,
-        insight=stats.insight(done, user.name),
+        insight=stats.insight(done),
         flow=flow,
         target=TargetOut(**settings.target.model_dump()),
         sensors_start=live.sensor,
