@@ -1,23 +1,21 @@
-/* Akun: profil, perangkat, preferensi (disimpan lokal dulu), keluar. */
-(function () {
+/* Akun: profil, perangkat, preferensi (PATCH /api/users/me/preferences), keluar. */
+FB.onReady(() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
   const user = FB.user();
   const dev = FB.data.device;
-  const sessions = FB.sessions();
+  const all = FB.data.summary.all;
   const prefs = FB.prefs();
 
   $("#avatar").textContent = (user.name || "?").trim().charAt(0).toUpperCase();
   $("#name").textContent = user.name;
   $("#email").textContent = user.email;
 
-  const totalMin = sessions.reduce((s, x) => s + x.minutes, 0);
-  const avgScore = sessions.length ? Math.round(sessions.reduce((s, x) => s + x.score, 0) / sessions.length) : 0;
-  $("#user-stats").innerHTML = [[sessions.length, "Total sesi"], [FB.dur(totalMin), "Total fokus"], [`${avgScore}%`, "Rata-rata skor"]]
+  $("#user-stats").innerHTML = [[all.sessions, "Total sesi"], [FB.dur(all.focusMin), "Total fokus"], [all.avgScore == null ? "–" : `${all.avgScore}%`, "Rata-rata skor"]]
     .map(([v, k]) => `<div class="mini"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 
   $("#device").innerHTML =
-    `<div class="row"><div><b>${FB.esc(dev.name)}</b><small>${dev.online ? "Terhubung" : "Terputus"} · Firmware ${FB.esc(dev.firmware)}</small></div>` +
+    `<div class="row"><div><b>${FB.esc(dev.name)}</b><small>${dev.online ? "Terhubung" : "Terputus"} · Firmware ${FB.esc(dev.firmware || "–")}</small></div>` +
     `<span class="badge-sm ${dev.online ? "low" : "high"}" style="font-size:.8rem;padding:4px 12px">${dev.online ? "Online" : "Offline"}</span></div>` +
     `<div class="row"><div><b>Privasi kamera lokal</b><small>Gambar diproses di alat dan tidak disimpan</small></div>` +
     `<span style="color:var(--low-text)" title="Aman">${FB.icon("shield")}</span></div>`;
@@ -31,8 +29,12 @@
     const el = $(sel);
     el.checked = prefs[key];
     el.addEventListener("change", () => {
-      FB.store.set("prefs", Object.assign(FB.store.get("prefs", {}), { [key]: el.checked }));
-      FB.toast(`${label} ${el.checked ? "dinyalakan" : "dimatikan"}.`);
+      const on = el.checked;
+      el.disabled = true;
+      FB.api.patch("/users/me/preferences", { [key]: on })
+        .then(() => FB.toast(`${label} ${on ? "dinyalakan" : "dimatikan"}.`))
+        .catch((err) => { el.checked = !on; FB.toast(err.message); })
+        .finally(() => { el.disabled = false; });
     });
   });
 
@@ -40,4 +42,4 @@
     b.innerHTML = FB.icon("logout") + "Keluar dari Akun";
     b.addEventListener("click", FB.logout);
   });
-})();
+});

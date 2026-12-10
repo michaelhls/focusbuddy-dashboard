@@ -1,24 +1,36 @@
 /* Mulai Sesi: pilih metode (Pomodoro + durasi + target siklus, atau Fokus Bebas), lalu mulai.
- * Belum ada backend: sesi aktif disimpan di localStorage ("fb-active") dan dibaca halaman Sesi.
+ * Mulai = POST /api/sessions. Pilihan terakhir disimpan sebagai preferensi (PATCH /api/users/me/preferences).
  */
-(function () {
+FB.onReady(() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
   const prefs = FB.prefs();
   const state = { method: prefs.method, preset: prefs.preset, cycles: prefs.cycles };
   const active = FB.active();
 
+  // Status kamera & sensor dari backend (ESP32-CAM dan ESP32 DevKit)
+  const dev = Object.fromEntries(FB.data.device.devices.map((d) => [d.key, d]));
+  const chip = (d, ok, off) => (d && d.state === "ok" ? `<span class="chip low">${ok}</span>` : `<span class="chip">${off}</span>`);
+  const chips = chip(dev.camera, "Kamera siap", "Kamera belum terhubung") + chip(dev.sensor, "Sensor aktif", "Sensor belum terhubung");
+
   $("#hero").innerHTML =
     FB.buddyHTML({ face: "happy", text: `${FB.data.summary.week.sessions} SESI`, badge: "ok" }) +
     `<div class="hero-body"><h2>Siap mulai belajar?</h2>` +
     `<p class="desktop-only">Kamera lokal memantau meja tanpa menyimpan foto, sementara sensor mencatat suhu, cahaya, dan kelembapan.</p>` +
     `<p class="mobile-only">Letakkan buku di meja dan jauhkan HP dari jangkauan.</p>` +
-    `<div class="chips mobile-only"><span class="chip low">Kamera siap</span><span class="chip">Sensor aktif</span></div></div>` +
-    `<div class="hero-side desktop-only"><span class="chip low">Kamera siap</span><span class="chip">Sensor aktif</span></div>`;
+    `<div class="chips mobile-only">${chips}</div></div>` +
+    `<div class="hero-side desktop-only">${chips}</div>`;
 
   const e = FB.data.env;
-  $("#env-text").textContent = `${FB.num(e.temp)} °C · Kelembapan ${e.humidity}% · Cahaya ${e.lightLabel.toLowerCase()}`;
-  $("#env-badge").textContent = e.status;
+  if (e) {
+    $("#env-text").textContent = `${FB.num(e.temp)} °C · Kelembapan ${FB.num(e.humidity, 0)}% · Cahaya ${(e.lightLabel || "–").toLowerCase()}`;
+    $("#env-badge").textContent = e.status;
+    $("#env-badge").className = `badge-sm ${e.status === "Nyaman" ? "low" : "mod"}`;
+  } else {
+    $("#env-text").textContent = "Sensor ruang belum mengirim data. Sesi tetap bisa dimulai.";
+    $("#env-badge").textContent = "Belum ada data";
+    $("#env-badge").className = "badge-sm gray";
+  }
 
   const buzzer = $("#buzzer");
   buzzer.checked = prefs.buzzer;
@@ -58,19 +70,16 @@
   }
   start.innerHTML = `${FB.icon("playFill")}Mulai Sesi`;
   start.addEventListener("click", () => {
-    // Pilihan terakhir jadi metode bawaan (tampil di Akun)
-    FB.store.set("prefs", Object.assign(FB.store.get("prefs", {}), {
-      method: state.method, preset: state.preset, cycles: state.cycles, buzzer: buzzer.checked,
-    }));
-    FB.store.set("active", {
-      method: state.method,
-      preset: state.preset,
-      cycles: state.cycles,
-      buzzer: buzzer.checked,
-      startedAt: Date.now(),
-      pausedAt: null,
-      pausedTotal: 0,
-    });
-    location.href = "sesi.html";
+    // Fokus Bebas: backend mengabaikan preset & cycles.
+    const choice = { method: state.method, preset: state.preset, cycles: state.cycles, buzzer: buzzer.checked };
+    start.disabled = true;
+    FB.api.post("/sessions", choice)
+      .then(() => FB.api.patch("/users/me/preferences", choice).catch(() => null)) // pilihan terakhir jadi bawaan (tampil di Akun)
+      .then(() => { location.href = "sesi.html"; })
+      .catch((err) => {
+        start.disabled = false;
+        FB.toast(err.message);
+        if (err.code === "session_open") setTimeout(() => { location.href = "sesi.html"; }, 1200);
+      });
   });
-})();
+});
