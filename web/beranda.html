@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beranda · FocusBuddy</title>
+  <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/buddy.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</head>
+<body data-nav="beranda">
+  <div class="app">
+    <main class="main">
+      <header class="page-head">
+        <div>
+          <h1><span class="desktop-only">Beranda</span><span class="mobile-only">FocusBuddy</span></h1>
+          <p>Ringkasan umum belajar &amp; kondisi meja</p>
+        </div>
+        <div class="head-actions">
+          <span class="pill desktop-only" id="device-pill"><i></i>Alat terhubung</span>
+          <span data-theme-slot></span>
+        </div>
+      </header>
+
+      <div class="chips" style="margin-bottom:16px;gap:12px;align-items:center">
+        <span class="pill mobile-only" id="device-pill-m"><i></i>Alat terhubung</span>
+        <div class="seg" id="range" role="tablist" aria-label="Rentang waktu">
+          <button type="button" data-r="today">Hari ini</button>
+          <button type="button" data-r="week" class="on">7 Hari</button>
+          <button type="button" data-r="all">Semua</button>
+        </div>
+      </div>
+
+      <section class="hero center" id="hero" aria-live="polite"></section>
+
+      <div class="grid g-4 stats-wrap mt" id="stats"></div>
+
+      <div class="home-grid mt">
+        <section class="card a-insight">
+          <div class="card-head">
+            <div class="title-ic"><span class="ic-box" data-icon="sparkles"></span><h3 class="card-title lg">Wawasan lingkungan</h3></div>
+            <span class="badge-sm">Analisis LLM</span>
+          </div>
+          <p class="card-sub" id="insight-text" style="font-size:.95rem"></p>
+          <div class="chips" id="insight-tags" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:16px;padding:10px 14px">
+            <small id="insight-acc"></small><span class="badge-sm low">Aktif</span>
+          </div>
+        </section>
+
+        <section class="card a-status">
+          <h3 class="card-title lg">Status alat &amp; meja</h3>
+          <p class="card-sub" style="margin-bottom:10px">Kondisi FocusBuddy sebelum sesi.</p>
+          <div class="rows" id="status-rows"></div>
+        </section>
+
+        <section class="card a-trend">
+          <div class="card-head" style="flex-wrap:wrap">
+            <div>
+              <h3 class="card-title lg">Tren fokus 7 hari</h3>
+              <p class="card-sub">Durasi belajar &amp; gangguan HP harian.</p>
+            </div>
+            <div id="trend-legend"></div>
+          </div>
+          <div id="trend"></div>
+        </section>
+
+        <section class="card a-flow">
+          <h3 class="card-title lg">Alur data</h3>
+          <p class="card-sub" style="margin-bottom:10px">Jalur data dari alat sampai ke layar.</p>
+          <div class="rows" id="flow"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="assets/js/pages/beranda.js"></script>
+</body>
+</html>
