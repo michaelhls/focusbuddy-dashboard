@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar · FocusBuddy</title>
+  <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/buddy.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</head>
+<body data-auth="daftar">
+  <div class="pub">
+    <header class="pub-top auth-top">
+      <a class="btn btn-outline btn-pill back" href="index.html" style="height:40px;font-size:.88rem" aria-label="Kembali" data-icon="back"><span class="desktop-only">Kembali</span></a>
+      <span data-theme-public></span>
+      <a class="logo-sm big" href="index.html"><span class="brand-logo"><img src="assets/img/buddy-logo.svg" alt=""></span><b>FocusBuddy</b></a>
+    </header>
+
+    <div class="auth">
+      <section class="auth-art">
+        <h1>Buat akun FocusBuddy</h1>
+        <p>Simpan progres fokus, pengaturan kamera lokal, dan bagikan laporan kondisi ruang belajar ke Pemantau secara otomatis.</p>
+        <div id="art-buddy"></div>
+        <div class="auth-feats"></div>
+      </section>
+
+      <section class="auth-form">
+        <nav class="auth-tabs" aria-label="Masuk atau daftar">
+          <a href="masuk.html">Masuk</a>
+          <a href="daftar.html" class="on" aria-current="page">Daftar</a>
+        </nav>
+        <form id="form" novalidate>
+          <div class="field" data-f="name">
+            <label for="name">Nama lengkap</label>
+            <div class="input"><span data-icon="user"></span><input id="name" autocomplete="name" placeholder="Contoh: Zahra Aulia" required></div>
+            <p class="err">Isi nama lengkapmu dulu.</p>
+          </div>
+          <div class="field" data-f="email">
+            <label for="email">Email</label>
+            <div class="input"><span data-icon="mail"></span><input id="email" type="email" autocomplete="email" placeholder="nama@gmail.com" required></div>
+            <p class="err">Masukkan email yang valid, contoh: nama@gmail.com</p>
+          </div>
+          <div class="grid g-2" style="gap:12px">
+            <div class="field" data-f="password">
+              <label for="password">Kata sandi</label>
+              <div class="input"><span data-icon="lock"></span><input id="password" type="password" autocomplete="new-password" placeholder="Min. 8 karakter" required>
+                <button type="button" class="eye" aria-label="Tampilkan sandi"></button></div>
+              <p class="err">Kata sandi minimal 8 karakter.</p>
+            </div>
+            <div class="field" data-f="confirm">
+              <label for="confirm">Konfirmasi</label>
+              <div class="input"><span data-icon="undo"></span><input id="confirm" type="password" autocomplete="new-password" placeholder="Ulangi sandi" required>
+                <button type="button" class="eye" aria-label="Tampilkan sandi"></button></div>
+              <p class="err">Sandi belum sama. Ketik ulang sandi yang sama.</p>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Buat Akun Sekarang <span data-icon="next"></span></button>
+          <div class="or">atau daftar dengan</div>
+          <button type="button" class="btn btn-google btn-block" id="google">Daftar dengan Google</button>
+        </form>
+        <p class="card-sub mobile-only" style="text-align:center;font-size:.8rem;margin-top:18px">Data sesi &amp; pengaturan kamera tersimpan aman di perangkat.</p>
+      </section>
+    </div>
+  </div>
+  <script src="assets/js/pages/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · FocusBuddy</title>
+  <link rel="icon" href="assets/img/buddy-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/buddy.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</head>
+<body data-auth="masuk">
+  <div class="pub">
+    <header class="pub-top auth-top">
+      <a class="btn btn-outline btn-pill back" href="index.html" style="height:40px;font-size:.88rem" aria-label="Kembali" data-icon="back"><span class="desktop-only">Kembali</span></a>
+      <span data-theme-public></span>
+      <a class="logo-sm big" href="index.html"><span class="brand-logo"><img src="assets/img/buddy-logo.svg" alt=""></span><b>FocusBuddy</b></a>
+    </header>
+
+    <div class="auth">
+      <section class="auth-art">
+        <h1>Selamat datang kembali</h1>
+        <p>Masuk untuk memantau sesi belajar, melihat analisis lingkungan LLM, dan meninjau laporan fokus dari perangkat mana saja.</p>
+        <div id="art-buddy"></div>
+        <div class="auth-feats"></div>
+      </section>
+
+      <section class="auth-form">
+        <nav class="auth-tabs" aria-label="Masuk atau daftar">
+          <a href="masuk.html" class="on" aria-current="page">Masuk</a>
+          <a href="daftar.html">Daftar</a>
+        </nav>
+        <form id="form" novalidate>
+          <div class="field" data-f="email">
+            <label for="email">Email</label>
+            <div class="input"><span data-icon="mail"></span><input id="email" type="email" autocomplete="email" placeholder="nama@gmail.com" required></div>
+            <p class="err">Masukkan email yang valid, contoh: nama@gmail.com</p>
+          </div>
+          <div class="field" data-f="password">
+            <label for="password">Kata sandi <a href="#" id="forgot">Lupa sandi?</a></label>
+            <div class="input"><span data-icon="lock"></span><input id="password" type="password" autocomplete="current-password" placeholder="Kata sandimu" required>
+              <button type="button" class="eye" aria-label="Tampilkan sandi"></button></div>
+            <p class="err">Kata sandi minimal 8 karakter.</p>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Masuk ke FocusBuddy <span data-icon="next"></span></button>
+          <div class="or">atau lanjutkan dengan</div>
+          <button type="button" class="btn btn-google btn-block" id="google">Masuk dengan Google</button>
+        </form>
+        <p class="card-sub mobile-only" style="text-align:center;font-size:.8rem;margin-top:18px">Data sesi &amp; pengaturan kamera tersimpan aman di perangkat.</p>
+      </section>
+    </div>
+  </div>
+  <script src="assets/js/pages/auth.js"></script>
+</body>
+</html>
