@@ -473,7 +473,9 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
 .auth-art { background: var(--hero); border-radius: 24px; padding: 40px; display: flex; flex-direction: column; }
 .auth-art h1 { font-size: 2.3rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
 .auth-art > p { color: var(--muted); font-size: .9rem; margin-top: 12px; max-width: 620px; }
-.auth-art .buddy { margin: 32px auto; }
+.auth-art .buddy { width: 220px; margin: 0 auto; }
+/* Buddy di tengah ruang sisa: kartu kiri tidak lebih tinggi dari form masuk, dan tetap seimbang saat memanjang di halaman daftar. */
+.auth-art #art-buddy { margin-block: auto; padding-block: 24px; }
 .auth-feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: auto; }
 .auth-feats > div { background: var(--card); border-radius: 18px; padding: 16px; }
 .auth-feats .ic-box { margin-bottom: 14px; }
@@ -567,7 +569,7 @@ svg.ic { width: 1.15em; height: 1.15em; flex: none; stroke: currentColor; fill: 
   .logo-sm.big .brand-logo img { width: 28px; }
   .auth { grid-template-columns: 1fr; margin-top: 16px; gap: 16px; }
   .auth-art { text-align: center; align-items: center; padding: 24px 20px; }
-  .auth-art #art-buddy { order: -1; }
+  .auth-art #art-buddy { order: -1; margin: 0; padding: 0; }
   .auth-art .buddy { margin: 0 auto 12px; width: 110px; }
   .auth-art > p { margin-left: auto; margin-right: auto; }
   .auth-feats { display: none; }
