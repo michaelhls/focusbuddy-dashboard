@@ -62,7 +62,7 @@ FB.onReady(async () => {
     [
       ["Skor fokus", pct(s.score), levelText, lv.cls],
       ["HP diangkat", `${s.pickups}×`, `${FB.num(perMin, perMin < 0.2 ? 2 : 1)}× per menit`, ""],
-      ["Rata-rata suhu", `${FB.num(s.temp.avg)} °C`, `${FB.num(s.temp.min)}–${FB.num(s.temp.max)} °C`, ""],
+      ["Rata-rata suhu", `${FB.num(s.temp.avg)} °C`, s.temp.min == null ? "Belum ada data" : `${FB.num(s.temp.min)}–${FB.num(s.temp.max)} °C`, ""],
       ["Kelembapan", pct(s.humidity), `Cahaya ${s.light ?? "–"}`, ""],
     ].map(([k, v, sub2, c]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s ${c}">${FB.esc(sub2)}</div></div>`).join("") +
     `</div>` +
