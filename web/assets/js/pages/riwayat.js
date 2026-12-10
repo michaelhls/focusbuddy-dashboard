@@ -1,15 +1,33 @@
-/* Riwayat: ringkasan total, saring per metode, daftar sesi dikelompokkan per hari. */
-(function () {
+/* Riwayat: ringkasan total, saring per metode, daftar sesi dikelompokkan per hari (GET /api/sessions). */
+FB.onReady(async () => {
   "use strict";
   const $ = (s) => document.querySelector(s);
-  const all = FB.sessions();
+
+  // Ambil semua sesi selesai, 100 per halaman API.
+  async function loadAll() {
+    const out = [];
+    for (let offset = 0; offset < 2000; offset += 100) {
+      const page = await FB.api.get(`/sessions?limit=100&offset=${offset}`);
+      out.push(...page.items);
+      if (out.length >= page.total || !page.items.length) break;
+    }
+    return out;
+  }
+  let all;
+  try {
+    all = await loadAll();
+  } catch (err) {
+    $("#list").innerHTML = `<div class="card empty mt">${FB.buddyHTML({ face: "worried", size: "sm" })}<b>Riwayat belum bisa dimuat</b>` +
+      `<p>${FB.esc(err.message)}</p></div>`;
+    return;
+  }
 
   $("#count").innerHTML = `${all.length} sesi<span class="desktop-only"> tercatat</span>`;
 
   const totalMin = all.reduce((s, x) => s + x.minutes, 0);
   const pickups = all.reduce((s, x) => s + x.pickups, 0);
   const longest = Math.max(0, ...all.map((x) => x.minutes));
-  const best = all.slice().sort((a, b) => b.score - a.score)[0];
+  const best = all.filter((s) => s.score != null && s.temp.avg != null).sort((a, b) => b.score - a.score)[0];
   $("#totals").innerHTML = [
     [FB.dur(totalMin), "Total fokus", ""],
     [`${pickups}×`, "HP diangkat", ""],
@@ -34,7 +52,7 @@
     groups.forEach((items, key) => {
       html += `<div class="day-head"><b>${FB.esc(FB.dayLabel(new Date(key)))}</b><span>${items.length} sesi</span></div>`;
       html += items.map((s) => {
-        const lv = FB.LEVEL[s.level];
+        const lv = FB.lv(s.level);
         return `<a class="hist" href="riwayat-detail.html?id=${encodeURIComponent(s.id)}">` +
           `<span class="ic-box round ${s.method === "pomodoro" ? (s.level === "HIGH" ? "high" : "") : "low"}">${FB.icon(s.method === "pomodoro" ? "timer" : "clock")}</span>` +
           `<span class="info"><span class="t">${s.start}<span class="badge-sm gray">${FB.METHOD[s.method]}</span></span>` +
@@ -52,4 +70,4 @@
     render(b.dataset.f);
   });
   render("all");
-})();
+});
