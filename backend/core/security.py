@@ -15,6 +15,7 @@ import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 
 import jwt
 
@@ -79,6 +80,22 @@ def dummy_verify(password: str, *, iterations: int) -> None:
 # ---------------------------------------------------------------------------
 # Token akses
 # ---------------------------------------------------------------------------
+def load_or_create_secret(path: Path, *, min_length: int = 32) -> str | None:
+    """Baca kunci token dari file; kalau belum ada, buat acak lalu simpan. None kalau file tidak bisa dipakai."""
+    try:
+        if path.is_file():
+            saved = path.read_text(encoding="utf-8").strip()
+            if len(saved) >= min_length:
+                return saved
+        path.parent.mkdir(parents=True, exist_ok=True)
+        secret = secrets.token_urlsafe(48)
+        path.write_text(secret, encoding="utf-8")
+        path.chmod(0o600)
+        return secret
+    except OSError:
+        return None
+
+
 class TokenError(Exception):
     def __init__(self, reason: str) -> None:  # "expired" | "invalid"
         super().__init__(reason)

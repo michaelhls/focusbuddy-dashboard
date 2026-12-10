@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 import pytest
@@ -14,6 +15,7 @@ from backend.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
+    load_or_create_secret,
     needs_rehash,
     verify_password,
 )
@@ -146,3 +148,21 @@ class TestLoginLimiter:
         for i in range(50):
             limiter.fail(f"k{i}")
         assert len(limiter._fails) <= 10
+
+
+class TestSecretFile:
+    def test_created_once_then_reused(self, tmp_path: Path) -> None:
+        path = tmp_path / "data" / "secret_key"
+        first = load_or_create_secret(path)
+        assert first and len(first) >= 32 and path.read_text() == first
+        assert load_or_create_secret(path) == first
+
+    def test_short_content_is_replaced(self, tmp_path: Path) -> None:
+        path = tmp_path / "secret_key"
+        path.write_text("pendek")
+        secret = load_or_create_secret(path)
+        assert secret and secret != "pendek" and len(secret) >= 32
+
+    def test_unusable_path_returns_none(self, tmp_path: Path) -> None:
+        (tmp_path / "folder").mkdir()
+        assert load_or_create_secret(tmp_path / "folder") is None

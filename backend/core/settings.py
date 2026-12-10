@@ -53,8 +53,10 @@ class Settings(BaseSettings):
     env: Literal["development", "test", "production"] = "development"
 
     # --- Akun & token ----------------------------------------------------------
-    # Kosong saat development = dibuat acak tiap backend jalan (token lama tidak berlaku setelah restart).
+    # Kosong saat development = dibuat acak sekali lalu disimpan di secret_key_file,
+    # supaya restart backend (atau container Docker) tidak membuat semua orang harus masuk lagi.
     secret_key: SecretStr = SecretStr("")
+    secret_key_file: Path = BACKEND_DIR / "data" / "secret_key"
     access_token_minutes: int = Field(7 * 24 * 60, ge=5, le=30 * 24 * 60)
     password_iterations: int = Field(600_000, ge=1_000)  # PBKDF2-SHA256, rekomendasi OWASP 2023
     login_max_attempts: int = Field(5, ge=1, le=100)

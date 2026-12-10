@@ -89,3 +89,13 @@ def test_serves_web_folder(tmp_path: Path) -> None:
 
 def test_web_not_served_when_disabled(client: TestClient) -> None:
     assert client.get("/beranda.html").status_code == 404
+
+
+def test_generated_secret_survives_restart(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, secret_key="")
+    body = {"name": "Princess", "email": "princess@contoh.com", "password": "rahasia123"}
+    with TestClient(create_app(settings)) as c:
+        token = c.post("/api/auth/register", json=body).json()["accessToken"]
+    assert (tmp_path / "secret_key").is_file()
+    with TestClient(create_app(settings)) as c:  # backend dijalankan ulang
+        assert c.get("/api/users/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200

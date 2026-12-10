@@ -24,6 +24,7 @@ from .core.clock import utcnow
 from .core.errors import install_error_handlers
 from .core.middleware import BodySizeLimitMiddleware
 from .core.ratelimit import LoginLimiter
+from .core.security import load_or_create_secret
 from .core.settings import WEB_DIR, Settings, get_settings
 from .db.engine import init_db, make_engine, make_sessionmaker
 from .iot.hub import LiveHub
@@ -86,11 +87,13 @@ def create_app(
     app.state.settings = settings
     app.state.clock = clock
     app.state.login_limiter = LoginLimiter(settings.login_max_attempts, settings.login_window_s)
-    secret = settings.secret_key.get_secret_value()
+    secret = settings.secret_key.get_secret_value() or load_or_create_secret(settings.secret_key_file)
     if not secret:
         secret = secrets.token_urlsafe(48)
         log.warning(
-            "FB_SECRET_KEY kosong: memakai kunci acak. Semua orang harus masuk lagi setiap backend dijalankan ulang."
+            "Kunci token tidak bisa disimpan di %s: memakai kunci sementara. "
+            "Semua orang harus masuk lagi setiap backend dijalankan ulang. Isi FB_SECRET_KEY untuk mengatasinya.",
+            settings.secret_key_file,
         )
     app.state.jwt_secret = secret
 

@@ -36,6 +36,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "env": "test",
         "secret_key": TEST_SECRET,
         "database_url": f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}",
+        "secret_key_file": tmp_path / "secret_key",
         "password_iterations": 1_000,
         "device_key": DEVICE_KEY,
         "serve_web": False,
